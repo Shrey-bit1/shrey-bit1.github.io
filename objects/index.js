@@ -12,6 +12,7 @@ import { readObj, pieces, merge } from '../lib/models.js';
 import * as shell from './room-shell.js';
 import { FURNITURE } from './furniture.js';
 import { DESK_THINGS } from './desk-things.js';
+import { CAT } from './cat.js';
 
 export const DESK_TOP = 0.74;   // Desk.obj: 740 mm
 
@@ -68,13 +69,16 @@ export const OBJECTS = {
   ...Object.fromEntries(Object.entries(FURNITURE).map(([key, def]) => [key, { ...def, file: `models/${key}.3dm` }])),
   // 0011: the desk things and the things on the sill (objects/desk-things.js).
   ...Object.fromEntries(Object.entries(DESK_THINGS).map(([key, def]) => [key, { ...def, file: `models/${key}.3dm` }])),
+  // 0033: the cat (objects/cat.js).
+  ...Object.fromEntries(Object.entries(CAT).map(([key, def]) => [key, { ...def, file: `models/${key}.3dm` }])),
 };
 
 // 0014: how close the site's camera comes when this object is clicked, as the share of the
-// free part of the window its face fills. On the three objects the clicks fly to.
+// free part of the window its face fills. On the objects the clicks fly to.
 const CLOSE = { key: 'close', label: 'Camera on the site: how close it comes when clicked (share of the view it fills)', value: 0.6, min: 0.15, max: 1, step: 0.01, unit: '%' };
 // 0015: the prints are small, so 60% of the view was too close; they start further back.
-for (const k of ['monitor', 'print-15', 'cabinet']) OBJECTS[k].params = [...OBJECTS[k].params, { ...CLOSE, value: k === 'print-15' ? 0.35 : 0.6 }];
+// 0045: the shelf, the tackboard and the workshop table are the new clicks (the prints are on the shelf now).
+for (const k of ['monitor', 'shelf', 'tackboard', 'workshop-table']) OBJECTS[k].params = [...OBJECTS[k].params, { ...CLOSE, value: k === 'workshop-table' ? 0.8 : 0.6 }];
 
 export const defaults = (id) => Object.fromEntries(OBJECTS[id].params.map((p) => [p.key, p.value]));
 
@@ -108,8 +112,8 @@ export async function make(id, s) {
   } else if (def.build) {
     // Made in its own frame, then placed.
     // 0009: a build may be async (the sill planter is read from a file) and gets the
-    // cabinet too (the money plant stands on it).
-    const ctx = { shell: (await saved('room-shell')).settings, cabinet: (await saved('cabinet')).settings };
+    // shelf too (0045: the money plant stands on it).
+    const ctx = { shell: (await saved('room-shell')).settings, shelf: (await saved('shelf')).settings };
     root = group(await def.build(s, ctx));
     root.position.set(s.x, s.y ?? 0, s.z); root.rotation.y = THREE.MathUtils.degToRad(s.rot);
     if (def.on) { root = group(root); root.applyMatrix4(await frameOn(def.on)); }   // 0011: on the desk, the stand

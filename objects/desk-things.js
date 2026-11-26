@@ -169,23 +169,15 @@ function screenLight(s, screen, w, h, [cx, cy, cz]) {
     lamp.intensity = k * GLOW * 3;
     for (const m of slices) m.material.opacity = k * s.haze * Math.min(1.5, GLOW) * m.userData.fade;
     beam.visible = k > 0;
+    night.userData.k = k;   // debug read (?debug __fade) only
     screen.material?.emissive?.copy(col).multiplyScalar(k);
   };
-  let level = 0, target = THEME.hoverGlow ? 0 : 1, raf = 0;
-  const ease = (t0, from) => {
-    cancelAnimationFrame(raf);
-    const step = (now) => {
-      const t = Math.min((now - t0) / 220, 1);
-      set(level = from + (target - from) * t * (2 - t));
-      if (t < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-  };
+  // 0032: the level is the shared hover fade's a (index.html stepFade); the screen has no clock of its own.
+  night.userData.glow = (a) => { if (THEME.hoverGlow) set(a); };
   night.userData.onTheme = (dark) => {
     night.visible = dark;   // by day there is no light and the screen is as it was
-    set(dark ? (level = target) : 0);
+    set(dark && !THEME.hoverGlow ? 1 : 0);   // bench pages stay lit; the room starts dark until hovered
   };
-  night.userData.onHover = (on) => { if (!THEME.hoverGlow) return; target = on ? 1 : 0; ease(performance.now(), level); };
   night.visible = THEME.dark;
   return night;
 }

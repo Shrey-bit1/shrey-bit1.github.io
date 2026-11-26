@@ -8,14 +8,13 @@
 // Each entry has `params` (the bench's sliders, with x, z and turn first) and
 // `build(s, ctx)`, which makes the object in its own frame: metres, y up, standing on
 // y = 0 at its origin. objects/index.js places it at (x, y, z) and turns it. `ctx.shell`
-// and `ctx.cabinet` hold the room shell's and the cabinet's settings.
+// and `ctx.shelf` hold the room shell's and the shelf's settings.
 //
 // Every part sits on a named layer, so the bench writes it to Rhino one layer per part.
 // Boxes, cylinders, pots (solids of revolution), spheres and the POÄNG's frames (extrusions)
 // go as NURBS; tubes, leaves, the chair shell and the cushions go as meshes (rhino3dm.js
 // cannot sweep or loft).
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { as, at, box, span, cylinder, group, tier, hot, lines, poly, circle, ring, curve, V, Y,
   random, shadowTube, juteWeave, texture } from '../lib/draw.js';
 import { readObj } from '../lib/models.js';
@@ -299,28 +298,27 @@ function vine(pts, hang, seed, avoid, s) {
   return group(...parts);
 }
 
-// The money plant on top of the cabinet, from IMG_8439, 8440 and 8472. 0009 pothos notes 1,
-// 2, 3, 6 and 9: three pots, the other two smaller than the first, soil below the rims, and
-// vines that leave the soil, go over the rim clear of it, cross the cabinet top and hang down
-// its front and right side, crossing each other. The front ones hang longer than before: the
-// middle ones to just above the posters, the outer ones lower. Origin: the middle of the
-// first pot's foot, on the cabinet top.
+// The money plant, from IMG_8439, 8440 and 8472. 0009 pothos notes 1, 2, 3, 6 and 9: three
+// pots, the other two smaller than the first, soil below the rims, and vines that leave the
+// soil, go over the rim clear of it and hang down the front and right side, crossing each
+// other. 0045: it stands in a row on the right half of the shelf top (the tall cabinet is
+// gone), its vines shorter, hanging at the right end so the prints on the middle shelf show.
+// Origin: the middle of the first pot's foot, on the shelf top.
 function pothos(s, ctx) {
-  const c = ctx.cabinet;   // ponytail: the cabinet's turn is ignored; it stands square to the room
+  const c = ctx.shelf;   // ponytail: the shelf's turn is ignored; it stands square to the room
   const x0 = c.x - s.x, x1 = c.x + c.W - s.x, z0 = c.z - s.z, z1 = c.z + c.D - s.z, H = c.H;
   const clampX = (x, r) => Math.min(Math.max(x, x0 + r + 0.01), x1 - r - 0.01), clampZ = (z, r) => Math.min(Math.max(z, z0 + r + 0.01), z1 - r - 0.01);
-  const pots = [[0, 0, 1], [-0.13, 0.17, s.pot2], [0.09, 0.3, s.pot3]].map(([x, z, k]) => {
+  const pots = [[0.03, 0, 1], [-0.13, 0.02, s.pot2], [-0.25, -0.01, s.pot3]].map(([x, z, k]) => {
     const r = s.potR * k;
     return { x: clampX(x, r), z: clampZ(z, r), r, h: s.potH * k };
   });
   const floor = -s.y + 0.012, opts = { ...s, floor };   // the floor, in this frame
   const avoid = [
-    new THREE.Box3(V([x0, -H, z0]), V([x1, 0, z1])),                                             // the cabinet
-    ...toLocal([Box(-2, 0, -2, 4, 3, shell.Z_IN), Box(-1, -1, -2, 4, 0.004, 3), Box(0.4, 0, -0.5, 0.75, 0.75, 0.45)], s),   // wall, floor, desk end
+    new THREE.Box3(V([x0, -H, z0]), V([x1, 0, z1])),                                             // the shelf
+    ...toLocal([Box(-2, 0, -2, 4, 3, shell.Z_IN), Box(-1, -1, -2, 4, 0.004, 3), Box(0.4, 0, -0.5, 0.75, 0.75, 0.45), Box(0.7, 0.88, -0.6, 2.1, 1.9, -0.45)], s),   // wall, floor, desk end, tackboard
     ...pots.map((p) => new THREE.Box3(V([p.x - p.r, 0, p.z - p.r]), V([p.x + p.r, p.h + 0.002, p.z + p.r]))),
   ];
   const drop = (y) => Math.max(H - (H - y) * s.reach, 0.03) - s.y;   // a room height, scaled by `reach`, as a height in this frame
-  const posterTop = c.posterY + 0.31;   // the top of the highest poster, from the cabinet
   const parts = [], rnd = random(61);
   pots.forEach((p) => parts.push(at(group(turned(plainPot(p.r, p.r * s.taper, p.h, 0.005), 'ceramic', 'Pots'),
     soil(innerAt(p.r, p.r * s.taper, p.h, 0.005, p.h - 0.015), p.h - 0.015)), p.x, 0, p.z)));   // note 2: soil 15 mm down
@@ -345,19 +343,18 @@ function pothos(s, ctx) {
     }
     parts.push(vine(pts, hang, 31 + seed, avoid, opts));
   };
-  // Down the front: [share along the width, room height it hangs to, pot]. The middle ones
-  // stop just above the posters, so they stay readable.
-  [[0.05, 0.35, 0], [0.22, posterTop + 0.04, 1], [0.4, posterTop + 0.08, 2], [0.58, posterTop + 0.03, 0], [0.76, posterTop + 0.07, 1], [0.95, 0.8, 2]]
+  // Down the front, at the right end only: [share along the width, room height it hangs to, pot].
+  [[0.82, 0.42, 1], [0.9, 0.3, 0], [0.97, 0.55, 0]]
     .slice(0, s.front).forEach(([u, y, k], i) => go(k, lerp(x0, x1, u), z1, [0, 0, 1], y, i));
   // Down the right side: [share along the depth, from the back].
-  [[0.15, 1.2, 2], [0.5, 0.02, 1], [0.85, 1.45, 0]].slice(0, s.side).forEach(([u, y, k], i) => go(k, x1, lerp(z0, z1, u), [1, 0, 0], y, 10 + i));
+  [[0.2, 0.35, 0], [0.55, 0.02, 0], [0.85, 0.5, 1]].slice(0, s.side).forEach(([u, y, k], i) => go(k, x1, lerp(z0, z1, u), [1, 0, 0], y, 10 + i));
   // One along the top towards the wall.
-  const back = pots[0], dir = V([x0 + 0.04 - back.x, 0, z0 + 0.03 - back.z]).normalize();
+  const back = pots[0], dir = V([-0.5, 0, z0 + 0.03 - back.z]).normalize();
   parts.push(vine([[back.x, back.h - 0.015, back.z], [back.x + dir.x * back.r * 0.8, back.h + 0.014, back.z + dir.z * back.r * 0.8],
     [back.x + dir.x * (back.r + 0.008), back.h + 0.007, back.z + dir.z * (back.r + 0.008)], [back.x + dir.x * (back.r + 0.03), 0.02, back.z + dir.z * (back.r + 0.03)],
-    [x0 + 0.06, 0.004, z0 + 0.05], [x0 + 0.03, 0.004, z0 + 0.12]], [0, 1, 0], 77, avoid, opts));
+    [back.x - 0.1, 0.004, z0 + 0.03], [back.x - 0.16, 0.004, z0 + 0.06]], [0, 1, 0], 77, avoid, opts));
   const root = as('leaf', group(...parts));
-  root.traverse((o) => o.isMesh && o.userData.layer !== 'Pots' && o.userData.layer !== 'Soil' && (o.userData.seeThrough = true));   // clicks pass to the posters
+  root.traverse((o) => o.isMesh && o.userData.layer !== 'Pots' && o.userData.layer !== 'Soil' && (o.userData.seeThrough = true));   // clicks pass through on the bench; on the site it is part of the shelf's click
   return root;
 }
 
@@ -459,91 +456,17 @@ function langfjall(s) {
   );
 }
 
-// A flat strip along a curve in the (z, y) plane: `t` thick in that plane and `w` wide in x,
-// rectangular in section, centred on x. It goes to Rhino as an extrusion.
-function strip(pts, t, w, x) {
-  const P = new THREE.CatmullRomCurve3(pts.map(([z, y]) => V([0, y, z]))).getPoints(pts.length * 10), a = [], b = [];
-  P.forEach((p, i) => {
-    const q = P[Math.min(i + 1, P.length - 1)], r = P[Math.max(i - 1, 0)], tz = q.z - r.z, ty = q.y - r.y, l = Math.hypot(tz, ty);
-    a.push([p.z - ty / l * t / 2, p.y + tz / l * t / 2]);
-    b.push([p.z + ty / l * t / 2, p.y - tz / l * t / 2]);
-  });
-  const outer = [...a, ...b.reverse()];
-  const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(outer.map(([u, v]) => new THREE.Vector2(u, v))), { depth: w, bevelEnabled: false }));
-  mesh.rotation.y = -Math.PI / 2;   // the outline's u runs along z, the extrusion along -x
-  mesh.position.x = x + w / 2;
-  mesh.userData.nurbs = { type: 'extrusion', outer, holes: [], depth: w };
-  return mesh;
-}
+// 0045: the tall poster cabinet is gone. In its place an open shelf at desk height (the
+// "Fabrication" click: the two prints, the pens and the tracing paper), a tackboard on the wall
+// above it (the "Architecture" click) and a workshop table where the armchair was (the
+// "Furniture and making" click). Each moving part on hover carries userData.nudge(a), a from 0
+// (rest) to 1 (hovered); the site eases a with the hover tint and inks the part again.
+const allHot = (root) => (root.traverse((o) => o.isMesh && (o.userData.hot = true)), root);
 
-// IKEA POÄNG with head cushion, from IMG_8464-8471, at the official W 68, D 82, H 100 cm,
-// then stretched to the sliders. Front is +z.
-// 0009 note 2: each side frame is one flat strip of bent birch, rectangular in section,
-// 44 mm wide (measured with the ruler on the armrest, IMG_8468). From the armrest's back
-// end it runs forward, down the front to the floor (480 mm to the armrest top, measured
-// with the ruler at the front leg, IMG_8464), back along the floor, up a diagonal at the back
-// and forward under the seat into the seat's front. Note 1: no frame shows round the seat;
-// the seat frame is inside the cushion. Note 3: the head cushion is its own bolster. Note 4:
-// the cushion is quilted: stripes along the seat, bands across the back.
-// 0014 notes 5 and 7: the floor runner is straight, so its bottom is flat on the floor, and at the
-// back it turns straight up into the diagonal, with nothing reaching out behind the bend.
-const POANG_SIDE = [[-0.2, 0.47], [0.25, 0.472], [0.33, 0.452], [0.356, 0.39], [0.36, 0.15], [0.355, 0.06], [0.335, 0.024], [0.3, 0.014],
-  [0.2, 0.014], [0, 0.014], [-0.15, 0.014], [-0.195, 0.018], [-0.218, 0.038], [-0.212, 0.066], [-0.17, 0.15], [-0.11, 0.258], [-0.075, 0.282],
-  [0.15, 0.285], [0.2, 0.298], [0.215, 0.33]];
-const POANG_SEAT = [[0.4, 0.335], [0.22, 0.33], [0, 0.31], [-0.12, 0.305], [-0.165, 0.37], [-0.22, 0.51], [-0.285, 0.68], [-0.345, 0.83], [-0.385, 0.94]];
-function poang(s) {
-  const parts = [], t = s.frameT, w = s.frameW, half = 0.34 - w / 2;
-  for (const sx of [-1, 1]) parts.push(on('Side frames', tier(2, strip(POANG_SIDE, t, w, sx * half))));
-  // Cross rails between the frames: on the floor at the back and (0014 note 6) at the front,
-  // and under the seat.
-  const rail = (y0, y1, z0, z1) => on('Rails', tier(2, span(-half + w / 2, half - w / 2, y0, y1, z0, z1)));
-  parts.push(rail(0.002, 0.026, -0.17, -0.125), rail(0.002, 0.026, 0.22, 0.265), rail(0.27, 0.297, -0.06, -0.02));
-  // The cushion: a band on the seat line, `cushion` thick on the seat and (0014 note 8) `back`
-  // thick up the back. The head cushion is its own bolster.
-  const pts = new THREE.CatmullRomCurve3(POANG_SEAT.map(([z, y]) => V([0, y, z]))).getPoints(48), inner = [], outer = [], normals = [];
-  pts.forEach((p, i) => {
-    const q = pts[Math.min(i + 1, pts.length - 1)], r = pts[Math.max(i - 1, 0)];
-    const n = new THREE.Vector2(q.y - r.y, -(q.z - r.z)).normalize();
-    const end = Math.min(1, i / 3, (pts.length - 1 - i) / 4), roll = Math.sqrt(1 - (1 - end) ** 2);   // both ends rounded
-    const thick = lerp(s.cushion, s.back, Math.min(Math.max((p.y - 0.36) / 0.16, 0), 1)) * Math.max(0.15, roll);
-    inner.push(new THREE.Vector2(p.z, p.y));
-    outer.push(new THREE.Vector2(p.z, p.y).addScaledVector(n, thick));
-    normals.push(n);
-  });
-  const cw = 0.5, cushion = new THREE.ExtrudeGeometry(new THREE.Shape([...inner, ...[...outer].reverse()]),
-    { depth: cw, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.015, bevelSegments: 4, curveSegments: 4 });
-  const cushionMesh = new THREE.Mesh(cushion);   // 0013: turned as a mesh, not in its geometry, so Rhino gets an extrusion
-  cushionMesh.rotation.y = -Math.PI / 2;
-  cushionMesh.position.x = cw / 2;
-  cushionMesh.userData.nurbs = { type: 'extrusion', outer: [...inner, ...[...outer].reverse()].map((p) => [p.x, p.y]), depth: cw };
-  // The quilting, on the cushion's face: 0014 note 9, bands across it everywhere, seat and back,
-  // about 115 mm apart.
-  const face = (i, x, off = 0.0165) => [x, outer[i].y + normals[i].y * off, outer[i].x + normals[i].x * off];   // the bevel stands 15 mm out
-  const quilt = [];
-  for (let i = 1, run = 0; i < outer.length - 4; i++) {
-    run += outer[i - 1].distanceTo(outer[i]);
-    if (run > 0.115) { run = 0; quilt.push([...face(i, -cw / 2 + 0.01), ...face(i, cw / 2 - 0.01)]); }
-  }
-  // The head bolster, on the front of the back, strapped over the top.
-  const hb = outer.findIndex((p) => p.y > 0.83), hn = normals[hb];
-  const bolster = at(new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.19, 0.1, 4, 0.045)), 0, outer[hb].y + hn.y * 0.065, outer[hb].x + hn.x * 0.065);
-  bolster.rotation.x = Math.atan2(-hn.y, hn.x);   // its face along the back's
-  bolster.userData.nurbs = { type: 'box', size: [0.42, 0.19, 0.1] };   // 0013: in Rhino a plain box, without the rounding
-  const strap = [];
-  for (const x of [-0.02, 0.02]) for (let i = hb + 2; i < outer.length - 1; i++) strap.push([...face(i, x, 0.019), ...face(i + 1, x, 0.019)]);
-  const chair = group(as('birch', group(...parts)),
-    as('canvas', group(on('Cushion', tier(1, cushionMesh)), on('Cushion', lines(quilt)), on('Head cushion', tier(2, bolster)), on('Head cushion', lines(strap)))));
-  chair.scale.set(s.W / 0.68, s.H / 1.0, s.D / 0.82);
-  return group(chair);
-}
-
-// The tall cabinet beside the desk, with the four posters on its front (the "Architecture"
-// spot). From the photos. Its origin is its back corner nearest the window, so it grows into
-// the room and away from the wall. The posters are a group named 'posters', which the site
-// lifts out and makes clickable.
-// PLACEHOLDER posters: postcards with a line drawing each.
-function card(w, h, x, y, z, rot, art = []) {
-  const g = as('white', group(hot(tier(2, on('Posters', box(w, h, 0.003, 0, 0, 0)))), lines(art, 3)));
+// A sheet with a drawing, w by h, its middle at (x, y, z), turned rot about its face normal.
+function card(w, h, x, y, z, rot, art = [], fills = []) {   // fills: [x0, y0, x1, y1] drawn solid (poche)
+  const g = as('white', group(tier(2, on('Sheets', box(w, h, 0.0015, 0, 0, 0))), lines(art, 3),
+    ...fills.map(([x0, y0, x1, y1]) => as('dark', on('Poche', tier(3, span(x0, x1, y0, y1, 0.0008, 0.0012)))))));
   g.position.set(x, y, z);
   g.rotation.z = rot;
   return g;
@@ -552,36 +475,242 @@ function hatch(w, h, step) {   // diagonal hatch clipped to a w by h card
   const segs = [];
   for (let c = -h; c < w; c += step) {
     const a = Math.max(0, -c), b = Math.min(h, w - c);
-    if (b > a) segs.push([c + a - w / 2, a - h / 2, 0.002, c + b - w / 2, b - h / 2, 0.002]);
+    if (b > a) segs.push([c + a - w / 2, a - h / 2, 0.001, c + b - w / 2, b - h / 2, 0.001]);
   }
   return segs;
 }
-const onCard = (pts, n) => poly(curve(pts.map(([x, y]) => [x, y, 0.002]), n));
-function cabinet(s) {
-  const W = s.W, D = s.D, H = s.H, zf = D + 0.002;   // the posters stand 2 mm off the front
-  const posters = group(
-    card(0.13, 0.2, 0.12, 1.6, zf, 0.04, hatch(0.13, 0.2, 0.012)),
-    card(0.22, 0.28, 0.32, 1.61, zf, -0.05, [
-      ...onCard([[-0.06, -0.1], [-0.03, 0], [0.01, 0.03], [0.05, 0.1]], 14),
-      ...onCard([[-0.03, -0.11], [0.03, -0.06], [0.07, -0.1]], 10),
-      ...onCard([[-0.02, 0], [0, 0.07], [0.05, 0.05], [0.03, -0.01]], 12),
-    ]),
-    card(0.15, 0.22, 0.29, 1.28, zf, 0.03, [
-      [-0.075, 0.03, 0.002, 0.075, 0.03, 0.002], [-0.075, -0.05, 0.002, 0.075, -0.05, 0.002],
-      ...hatch(0.15, 0.08, 0.008).map(([a, b, c, d, e, f]) => [a, b + 0.07, c, d, e + 0.07, f]),
-    ]),
-    card(0.12, 0.16, 0.11, 1.27, zf, -0.03, [
-      ...onCard([[-0.04, -0.05], [0, 0], [0.04, 0.05]], 8),
-      ...circle(0.022, 18, (p, q) => [0.02 + p, q - 0.03, 0.002]),
-    ]),
+const onCard = (pts, n) => poly(curve(pts.map(([x, y]) => [x, y, 0.001]), n));
+const pin = (x, y) => { const p = as('dark', on('Pins', tier(3, at(cylinder(0.004, 0.004, 0.006, 0, 0, 0, 10), x, y, 0.003)))); p.rotation.x = Math.PI / 2; return p; };
+
+// The open shelf beside the desk, table high. Origin: its back corner nearest the window, on
+// the floor; it grows into the room (+x) and away from the wall (+z). 18 mm boards: two sides,
+// the top, a middle shelf and a bottom shelf on a kick board. The prints stand on the middle
+// shelf (bench/print-*.json), the money plant on the top's right end (bench/pothos.json).
+function shelf(s) {
+  const W = s.W, D = s.D, H = s.H, t = 0.018, yM = s.mid, yB = 0.06;
+  const boards = as('wood', on('Shelf', group(
+    tier(1, span(0, t, 0, H, 0, D)), tier(1, span(W - t, W, 0, H, 0, D)), tier(1, span(0, W, H - t, H, 0, D)),
+    tier(2, span(t, W - t, yM, yM + t, 0, D)), tier(2, span(t, W - t, yB, yB + t, 0, D)),
+    tier(2, span(t, W - t, 0, yB, D - 0.02, D - 0.002)),
+    // 0045b: a long sideboard is two bays. 0045c: the divider is two pieces, below and above the
+    // middle shelf, so the shelf's front edge runs through both bays.
+    ...(W > 0.9 ? [tier(2, span(W / 2 - t / 2, W / 2 + t / 2, yB + t, yM, 0, D)), tier(2, span(W / 2 - t / 2, W / 2 + t / 2, yM + t, H - t, 0, D))] : []),
+  )));
+  // 0045c: the joints drawn. Where the middle shelf crosses the divider, a cross half-lap: the
+  // divider's edges run on through the shelf's band and the lap's seam crosses it at half depth.
+  // On both side panels the shelves and the top show through dovetails: their tails' ends, as
+  // trapezoids in the panel's face.
+  const zf = D + 0.0005, jx = W / 2, joints = [];
+  if (W > 0.9) joints.push([jx - t / 2, yM, zf, jx - t / 2, yM + t, zf], [jx + t / 2, yM, zf, jx + t / 2, yM + t, zf], [jx - t / 2, yM + t / 2, zf, jx + t / 2, yM + t / 2, zf]);
+  const tails = (x, y0, y1) => {   // dovetail ends across the depth, in the side panel's face at x
+    const n = Math.max(3, Math.round(D / 0.11)), w = D / n;
+    for (let i = 0; i < n; i++) {
+      const z0 = i * w + w * 0.18, z1 = (i + 1) * w - w * 0.18, k = w * 0.12;
+      joints.push([x, y0, z0 + k, x, y0, z1 - k], [x, y0, z1 - k, x, y1, z1], [x, y1, z1, x, y1, z0], [x, y1, z0, x, y0, z0 + k]);
+    }
+  };
+  for (const x of [-0.0005, W + 0.0005]) { tails(x, yM, yM + t); tails(x, yB, yB + t); tails(x, H - t, H); }
+  boards.add(on('Shelf', lines(joints, 2)));
+  // Tracing paper on the bottom shelf: A2 sheets folded once (420 x 297), in a stack, the top
+  // one drawn on. On hover the top sheet slides 20 mm out towards you.
+  const y0 = yB + t, stack = as('white', on('Tracing paper', tier(2, span(0.06, 0.48, y0, y0 + 0.012, 0, 0.297))));
+  const top = as('white', on('Tracing paper', group(tier(3, span(0.07, 0.49, 0, 0.0015, 0.004, 0.298)),
+    lines([[0.12, 0.002, 0.06, 0.42, 0.002, 0.06], [0.12, 0.002, 0.06, 0.12, 0.002, 0.24], [0.12, 0.002, 0.24, 0.3, 0.002, 0.24],
+      [0.3, 0.002, 0.24, 0.3, 0.002, 0.16], [0.3, 0.002, 0.16, 0.42, 0.002, 0.16], [0.42, 0.002, 0.16, 0.42, 0.002, 0.06]], 3))));
+  top.position.y = y0 + 0.012;
+  top.userData.nudge = (a) => { top.position.z = 0.02 * a; };
+  // On the top: a pen pot with pens, pencils and a cutter, and a cutter lying in front.
+  const yT = H, pens = [[0.01, 0.006, 0.14], [-0.012, 0.008, 0.13], [0.004, -0.012, 0.15], [-0.006, -0.004, 0.12]].map(([dx, dz, l], i) => {
+    const p = tier(3, cylinder(0.0045, 0.0045, l, 0, 0, 0, 8));
+    p.position.set(0.09 + dx * 1.6, yT + 0.004 + l / 2, D - 0.14 + dz * 1.6);
+    p.rotation.set(dz * 5, 0, -dx * 5);   // leaning out of the pot
+    return as(i === 2 ? 'metal' : 'dark', on('Pens', p));
+  });
+  const things = group(
+    as('metal', on('Pen pot', tier(2, cylinder(0.036, 0.034, 0.095, 0.09, yT + 0.0475, D - 0.14, 20)))), ...pens,
+    as('dark', on('Cutter', tier(3, span(0.17, 0.32, yT, yT + 0.012, D - 0.06, D - 0.042)))),
   );
-  posters.name = 'posters';
-  posters.position.y = s.posterY - 1.44;   // 1.44 m: the middle of the four as drawn before
-  return group(
-    as('white', on('Cabinet', span(0, W, 0, H, 0, D))),
-    on('Cabinet', lines([[W * s.split, 0.02, D + 0.0005, W * s.split, H - 0.02, D + 0.0005], [0, s.shelf, D + 0.0005, W, s.shelf, D + 0.0005]], 3)),
-    posters,
-  );
+  const paper = group(stack, top);
+  paper.position.z = D - 0.3;   // 0045b: at the front of a deep shelf
+  return group(allHot(group(boards, paper, things)));
+}
+
+// The tackboard on the wall above the shelf: cork in a thin wooden frame. Origin: its bottom
+// corner nearest the window, on the wall face; it hangs out from the wall (+z). 0045b: as wide as
+// the sideboard and nearly a metre high, with six sheets pinned up at their real sizes,
+// placeholders cut from architectural drawings: a plan with its walls in poche (A4 across), a long
+// elevation (A3 across), a section with a dot hatch under the ground and a +0.00 level mark (A4
+// upright), a site sketch (A5 across), a round diagram, a wall detail (A4 across) and a small
+// elevation (A5 upright). The cork is a darker
+// tone than the sheets, so at a glance it reads as a board, not a frame.
+// On hover the upright sheet lifts off the board at its foot, 10 mm.
+const seg = (x0, y0, x1, y1) => [x0, y0, 0.001, x1, y1, 0.001];
+const rect = (x0, y0, x1, y1) => [seg(x0, y0, x1, y0), seg(x1, y0, x1, y1), seg(x1, y1, x0, y1), seg(x0, y1, x0, y0)];
+function digits(text, x, y, h) {   // stroked numerals and signs, h high, for the level mark
+  const w = h * 0.55, out = [];
+  for (const ch of text) {
+    if (ch === '0') out.push(...rect(x, y, x + w, y + h));
+    if (ch === '+') out.push(seg(x, y + h / 2, x + w, y + h / 2), seg(x + w / 2, y + h * 0.2, x + w / 2, y + h * 0.8));
+    if (ch === '.') out.push(seg(x + w * 0.2, y, x + w * 0.3, y));
+    x += ch === '.' ? w * 0.6 : w * 1.35;
+  }
+  return out;
+}
+function tackboard(s) {
+  const W = s.W, H = s.H, f = 0.015, d = 0.02;
+  const rail = tier(2, span(0, W, H - f, H, 0, d));
+  rail.userData.tag = true;   // the site's hover label starts at the top rail, so it stands on the bare wall above
+  const frame = as('wood', on('Frame', group(tier(2, span(0, W, 0, f, 0, d)), rail,
+    tier(2, span(0, f, f, H - f, 0, d)), tier(2, span(W - f, W, f, H - f, 0, d)))));
+  const cork = as('cork', on('Cork', tier(1, span(f, W - f, f, H - f, 0, d - 0.004))));
+  const z = d - 0.004 + 0.001, pins = [];
+  // A sheet w by h with its middle at (x, y), pinned at its two top corners.
+  const sheet = (w, h, x, y, rot, art, fills) => { pins.push(pin(x - w / 2 + 0.015, y + h / 2 - 0.012), pin(x + w / 2 - 0.015, y + h / 2 - 0.012)); return card(w, h, x, y, z, rot, art, fills); };
+  // The plan: outer walls 9 mm thick in poche with a door gap and two windows, an inner wall, a stair.
+  const t = 0.009, X0 = -0.12, X1 = 0.12, Y0 = -0.08, Y1 = 0.08;
+  const plan = sheet(0.297, 0.21, 0.19, 0.76, 0.012, [
+    ...[0, 1, 2, 3, 4, 5, 6].map((i) => seg(0.03 + i * 0.012, Y0 + t, 0.03 + i * 0.012, -0.02)),   // the stair's treads
+    seg(0.03, -0.02, 0.114, -0.02),
+    seg(-0.08, Y1 - t / 2, -0.03, Y1 - t / 2), seg(0.03, Y1 - t / 2, 0.08, Y1 - t / 2),   // the windows' glass line
+    ...onCard([[-0.06, Y0 + t], [-0.045, Y0 + t + 0.03], [-0.02, Y0 + t + 0.04]], 8),   // the door swing
+  ], [[X0, Y0, -0.065, Y0 + t], [-0.02, Y0, X1, Y0 + t],
+    [X0, Y1 - t, -0.08, Y1], [-0.03, Y1 - t, 0.03, Y1], [0.08, Y1 - t, X1, Y1],
+    [X0, Y0, X0 + t, Y1], [X1 - t, Y0, X1, Y1], [-0.004, -0.02, 0.004, Y1 - t]]);
+  // A long elevation on A3 across: ground, a row of houses with their windows and roofs.
+  const elev = [seg(-0.19, -0.1, 0.19, -0.1)], efill = [[-0.19, -0.106, 0.19, -0.1]];
+  [[-0.17, -0.08, 0.06], [-0.075, 0.02, 0.1], [0.025, 0.11, 0.075], [0.115, 0.18, 0.12]].forEach(([x0, x1, h]) => {
+    elev.push(...rect(x0, -0.1, x1, -0.1 + h), seg(x0, -0.1 + h, (x0 + x1) / 2, -0.1 + h + 0.03), seg((x0 + x1) / 2, -0.1 + h + 0.03, x1, -0.1 + h));
+    for (let wx = x0 + 0.015; wx < x1 - 0.015; wx += 0.025) for (let wy = -0.08; wy < -0.1 + h - 0.02; wy += 0.03) elev.push(...rect(wx, wy, wx + 0.01, wy + 0.016));
+  });
+  const longElev = sheet(0.42, 0.297, 0.6, 0.74, -0.008, elev, efill);
+  // The section, A4 upright: ground line, a dot hatch under it, walls and slabs in poche, a pitched roof, the level mark.
+  const dots = [], rnd = random(45);
+  for (let i = 0; i < 140; i++) { const x = -0.1 + rnd() * 0.2, y = -0.14 + rnd() * 0.05; dots.push(seg(x, y, x + 0.0008, y)); }
+  const section = group(card(0.21, 0.297, 0, -0.1485, 0, 0, [
+    seg(-0.105, -0.09, 0.105, -0.09), ...dots,
+    seg(-0.075, 0.04, 0, 0.09), seg(0, 0.09, 0.075, 0.04),
+    seg(0.08, -0.09, 0.095, -0.09), seg(0.08, -0.09, 0.0875, -0.081), seg(0.095, -0.09, 0.0875, -0.081),
+    ...digits('+0.00', 0.06, -0.075, 0.007),
+  ], [[-0.075, -0.09, -0.067, 0.04], [0.067, -0.09, 0.075, 0.04], [-0.075, -0.098, 0.075, -0.09], [-0.075, -0.026, 0.075, -0.02], [-0.075, 0.034, 0.075, 0.04]]), pin(0, -0.012));
+  section.position.set(1.06, 0.9, z);   // hung from its top edge, where the pin is
+  section.rotation.z = -0.02;
+  section.userData.nudge = (a) => { section.rotation.x = -0.034 * a; };   // on hover it lifts off the board at its foot, 10 mm
+  // The site sketch, A5 across: contours, a road, footprints in poche, a north arrow.
+  const sketch = sheet(0.21, 0.148, 0.17, 0.42, -0.025, [
+    ...[-0.04, -0.015, 0.01, 0.035].flatMap((o, i) => onCard([[-0.095, o - 0.02], [-0.04, o + 0.005 + i * 0.004], [0.02, o - 0.01], [0.095, o + 0.012]], 16)),
+    ...onCard([[-0.095, -0.06], [-0.02, -0.045], [0.05, -0.062], [0.095, -0.05]], 14),
+    seg(0.08, 0.035, 0.08, 0.06), seg(0.08, 0.06, 0.075, 0.05), seg(0.08, 0.06, 0.085, 0.05),
+  ], [[-0.05, 0.012, -0.025, 0.03], [-0.015, 0.0, 0.01, 0.022], [0.025, 0.018, 0.05, 0.035]]);
+  // A round diagram on a square sheet: rings and spokes, one sector in poche.
+  const diagram = sheet(0.25, 0.25, 0.47, 0.32, 0.02, [
+    ...[0.03, 0.06, 0.09].flatMap((r) => circle(r, 36, (p, q) => [p, q, 0.001])),
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => seg(0.03 * Math.cos(k * Math.PI / 4), 0.03 * Math.sin(k * Math.PI / 4), 0.09 * Math.cos(k * Math.PI / 4), 0.09 * Math.sin(k * Math.PI / 4))),
+  ], [[0.035, 0.035, 0.055, 0.055]]);
+  // A detail, A4 across: a wall build-up, its layers hatched.
+  const detail = sheet(0.297, 0.21, 0.8, 0.33, -0.015, [
+    ...rect(-0.1, -0.08, 0.1, 0.08), seg(-0.04, -0.08, -0.04, 0.08), seg(0.0, -0.08, 0.0, 0.08), seg(0.05, -0.08, 0.05, 0.08),
+    ...hatch(0.04, 0.16, 0.008).map(([a1, b1, c1, e1, g1, h1]) => [a1 - 0.02, b1, c1, e1 - 0.02, g1, h1]),
+    ...hatch(0.05, 0.16, 0.014).map(([a1, b1, c1, e1, g1, h1]) => [a1 + 0.075, b1, c1, e1 + 0.075, g1, h1]),
+  ], [[-0.1, -0.08, -0.04, 0.08]]);
+  // A small elevation, A5 upright: one house, door and windows.
+  const small = sheet(0.148, 0.21, 1.15, 0.33, 0.03, [
+    seg(-0.065, -0.07, 0.065, -0.07), ...rect(-0.045, -0.07, 0.045, 0.03), seg(-0.055, 0.03, 0, 0.07), seg(0, 0.07, 0.055, 0.03),
+    ...rect(-0.01, -0.07, 0.01, -0.035), ...rect(-0.035, -0.02, -0.015, 0.005), ...rect(0.015, -0.02, 0.035, 0.005),
+  ], [[-0.065, -0.074, 0.065, -0.07]]);
+  const pinned = group(...pins);
+  pinned.position.z = z;
+  return group(allHot(group(frame, cork, plan, longElev, section, sketch, diagram, detail, small, pinned)));
+}
+
+// The workshop table, in place of the armchair: a birch top on two trestles, with wedged
+// through-tenons. Origin: the middle of the table on the floor; its length runs along x. On it a
+// cutting mat with a steel rule, a cutter, a pencil and a set square, tape and glue, and a
+// chipboard massing model under way on its base board. On hover the cutter slides 10 mm.
+function workshopTable(s) {
+  const L = s.L, D = s.D, H = s.H, top = 0.025, yb = H - top, yl = yb - 0.05;
+  const zLeg = (k, y) => k * ((D / 2 - 0.04) - ((D / 2 - 0.04) - 0.12) * y / yl);   // the middle of a leg at height y
+  // 0045c note 1: the low rail goes through both legs and stands 15 mm proud of them, held by a
+  // dovetail wedge: its outline is drawn on the tenon's end. The long stretcher goes through the
+  // rails the same way.
+  const wedge = [];
+  const dovetail = (cx, cy, cz, axis, w, h) => {   // a dovetail key on a face: wide at the top, narrow below
+    const P = (u, v) => (axis === 'z' ? [cx + u, cy + v, cz] : [cx, cy + v, cz + u]);
+    const q = [P(-w / 2, h / 2), P(w / 2, h / 2), P(w * 0.3, -h / 2), P(-w * 0.3, -h / 2)];
+    for (let i = 0; i < 4; i++) wedge.push([...q[i], ...q[(i + 1) % 4]]);
+  };
+  const trestle = (x) => {
+    const legs = [-1, 1].map((k) => {
+      const z0 = k * 0.12, z1 = k * (D / 2 - 0.04), len = Math.hypot(yl, z1 - z0);
+      const leg = tier(2, box(0.04, len, 0.035, 0, 0, 0));
+      leg.position.set(x, yl / 2, (z0 + z1) / 2);
+      leg.rotation.x = Math.atan2(z1 - z0, yl) * -1;
+      return leg;
+    });
+    const zr = zLeg(1, 0.255) + 0.018 + 0.015;   // the rail's end, 15 mm past the leg's outer face
+    for (const k of [-1, 1]) dovetail(x, 0.255, k * (zr + 0.0005), 'z', 0.026, 0.024);
+    return group(tier(2, span(x - 0.025, x + 0.025, yl, yb, -D / 2 + 0.03, D / 2 - 0.03)), ...legs,
+      tier(3, span(x - 0.015, x + 0.015, 0.24, 0.27, -zr, zr)));
+  };
+  const xt = L / 2 - 0.14, xs = xt + 0.015 + 0.015;   // the stretcher's ends, 15 mm past the rails
+  for (const k of [-1, 1]) dovetail(k * (xs + 0.0005), 0.255, 0, 'x', 0.024, 0.024);
+  const table = as('birch', on('Table', group(tier(1, span(-L / 2, L / 2, yb, H, -D / 2, D / 2)), trestle(-xt), trestle(xt),
+    tier(3, span(-xs, xs, 0.24, 0.27, -0.015, 0.015)), lines(wedge, 3))));
+  // 0045c note 2: the cutting mat as in Desk input/cutting mat.png: 600 x 450, a border band with
+  // a tick every 10 mm (longer every 50 mm), the grid every 50 mm, one bolder line, a 45 degree
+  // diagonal and a dashed 30 degree line from the corner, and the angle arcs between them.
+  const mx0 = -L / 2 + 0.05, mx1 = mx0 + 0.6, mz0 = -0.225, mz1 = 0.225, ym = H + 0.003, y = ym + 0.0004, grid = [], marks = [];
+  const b0 = 0.014, gx0 = mx0 + b0, gx1 = mx1 - b0, gz0 = mz0 + b0, gz1 = mz1 - b0;
+  for (let i = 0; gx0 + i * 0.05 <= gx1 + 1e-6; i++) grid.push([gx0 + i * 0.05, y, gz0, gx0 + i * 0.05, y, gz1]);
+  for (let i = 0; gz1 - i * 0.05 >= gz0 - 1e-6; i++) grid.push([gx0, y, gz1 - i * 0.05, gx1, y, gz1 - i * 0.05]);
+  for (let i = 0; gx0 + i * 0.01 <= gx1 + 1e-6; i++) { const l = i % 5 ? 0.004 : 0.008, x = gx0 + i * 0.01; marks.push([x, y, gz0, x, y, gz0 - l], [x, y, gz1, x, y, gz1 + l]); }
+  for (let i = 0; gz1 - i * 0.01 >= gz0 - 1e-6; i++) { const l = i % 5 ? 0.004 : 0.008, z = gz1 - i * 0.01; marks.push([gx0, y, z, gx0 - l, y, z], [gx1, y, z, gx1 + l, y, z]); }
+  const ox = gx0, oz = gz1, reach = Math.min(gx1 - gx0, gz1 - gz0);   // the corner the angles start from (near you, left)
+  marks.push([ox, y, oz, ox + reach, y, oz - reach]);                                          // 45 degrees
+  for (let d = 0; d < reach / Math.sin(Math.PI / 3) - 0.01; d += 0.012) {                      // 60 degrees from the edge (30 from the side), dashed
+    const c = Math.cos(Math.PI / 3), sn = Math.sin(Math.PI / 3);
+    marks.push([ox + c * d, y, oz - sn * d, ox + c * (d + 0.006), y, oz - sn * (d + 0.006)]);
+  }
+  for (const r of [0.09, 0.14]) marks.push(...poly(Array.from({ length: 19 }, (_, i) => [ox + r * Math.cos(i * Math.PI / 36), y, oz - r * Math.sin(i * Math.PI / 36)])));
+  const bold = as('white', on('Cutting mat', tier(3, span(gx0, gx1, ym, ym + 0.0003, gz1 - 0.2 - 0.001, gz1 - 0.2 + 0.001))));
+  const mat = group(as('dark', on('Cutting mat', tier(2, span(mx0, mx1, H, ym, mz0, mz1)))), bold,
+    on('Cutting mat', lines([[gx0, y, gz0, gx1, y, gz0], [gx1, y, gz0, gx1, y, gz1], [gx1, y, gz1, gx0, y, gz1], [gx0, y, gz1, gx0, y, gz0]], 3)),
+    on('Cutting mat', lines([...grid, ...marks], 3)));   // plain lines, not a texture, so the mat's markings read
+  // On the mat: the steel rule laid along the 45 degree line's start, the cutter beside it (on
+  // hover it slides 10 mm), a pencil, a set square, offcuts from the block being cut.
+  const rule = as('metal', on('Steel rule', tier(3, span(mx0 + 0.06, mx0 + 0.56, ym, ym + 0.0012, 0.02, 0.05))));
+  const cutter = as('dark', on('Cutter', tier(3, span(mx0 + 0.2, mx0 + 0.35, ym, ym + 0.014, 0.052, 0.07))));
+  cutter.userData.nudge = (a) => { cutter.position.x = (mx0 + 0.275) + 0.01 * a; };
+  const pencil = as('wood', on('Pencil', tier(3, cylinder(0.0035, 0.0035, 0.17, 0, 0, 0, 6))));
+  pencil.rotation.set(0, 0.5, Math.PI / 2); pencil.position.set(mx0 + 0.16, ym + 0.0035, -0.12);
+  const sq = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.16, 0), new THREE.Vector2(0, 0.16)]), { depth: 0.002, bevelEnabled: false }));
+  sq.rotation.set(-Math.PI / 2, 0, 0.25); sq.position.set(mx0 + 0.33, ym, 0.2);
+  const setSquare = as('glass', on('Set square', tier(3, sq)));
+  const offcuts = [[mx0 + 0.42, 0.11, 0.3], [mx0 + 0.47, 0.15, -0.4], [mx0 + 0.39, 0.17, 1.1]].map(([x, z, r]) => {
+    const o = tier(3, box(0.07, 0.004, 0.012, 0, 0, 0)); o.position.set(x, ym + 0.002, z); o.rotation.y = r; return o;
+  });
+  // A tape roll and the glue bottle beside the model.
+  const tape = as('white', on('Tape', tier(3, cylinder(0.028, 0.028, 0.018, L / 2 - 0.08, H + 0.009, -0.2, 20))));
+  const glue = as('white', on('Glue', tier(3, cylinder(0.018, 0.02, 0.1, L / 2 - 0.04, H + 0.05, 0.24, 16))));
+  // 0045 review: a massing model in chipboard on its base board (300 x 200 x 8). 0045c note 3: it
+  // is under way: three blocks stand, one leans on them while its glue sets, the next is half
+  // cut on the mat with its cut line drawn across it.
+  const bx = L / 2 - 0.2, yb2 = H + 0.008, rnd = random(83), flecks = [];
+  const fleck = (x0, x1, z0, z1, y1, n) => { for (let i = 0; i < n; i++) { const x = lerp(x0, x1, rnd()), z = lerp(z0, z1, rnd()), a = rnd() * Math.PI; flecks.push([x, y1, z, x + 0.003 * Math.cos(a), y1, z + 0.003 * Math.sin(a)]); } };
+  const block = (x0, x1, z0, z1, h, y0 = yb2) => { fleck(x0, x1, z0, z1, y0 + h + 0.0004, Math.round((x1 - x0) * (z1 - z0) * 6000)); return tier(2, span(x0, x1, y0, y0 + h, z0, z1)); };
+  const leaning = tier(2, box(0.05, 0.09, 0.04, 0, 0, 0));
+  leaning.position.set(bx + 0.045, yb2 + 0.045 * Math.cos(0.25) + 0.005, 0.07); leaning.rotation.z = 0.25;
+  const model = as('wood', on('Model', group(
+    block(bx - 0.15, bx + 0.15, -0.1, 0.1, 0.008, H),
+    block(bx - 0.11, bx + 0.01, -0.07, 0.01, 0.06),
+    block(bx - 0.11, bx - 0.05, 0.01, 0.07, 0.11),
+    block(bx + 0.03, bx + 0.12, -0.02, 0.05, 0.035),
+    leaning,
+    block(mx0 + 0.45, mx0 + 0.55, -0.13, -0.05, 0.012, ym),
+    ...offcuts,
+    texture('grain', lines(flecks, 3)),
+  )));
+  const cutLine = lines([[mx0 + 0.5, ym + 0.0125, -0.135, mx0 + 0.5, ym + 0.0125, -0.045]], 2);
+  return group(allHot(group(table, mat, rule, cutter, pencil, setSquare, tape, glue, model, cutLine)));
 }
 
 // The jute rug under the desk, from IMG_8441, 8443 and 8454. 0009 note 1: braided jute, drawn
@@ -623,30 +752,33 @@ export const FURNITURE = {
       P('armH', 'Armrest height above the floor', 0.665, 0.55, 0.8, 0.005)],
     build: langfjall,
   },
-  armchair: {
-    title: 'Armchair (IKEA POÄNG)',
-    note: 'IKEA POÄNG with head cushion, from your photos. Official: W 68, D 82, H 100 cm, seat height 42 cm. Frame 44 mm wide and armrest top 480 mm, measured with the ruler.',
-    params: [...place(0.75, 1.75, 107),   // in front of the dracaena, facing into the room
-      P('W', 'Width (official 680)', 0.68, 0.55, 0.8, 0.005),
-      P('D', 'Depth (official 820)', 0.82, 0.65, 0.95, 0.005),
-      P('H', 'Height (official 1000)', 1.0, 0.85, 1.15, 0.005),
-      P('cushion', 'Cushion thickness', 0.08, 0.03, 0.14, 0.005),
-      P('back', 'Back cushion thickness (0014: thinner)', 0.05, 0.02, 0.14, 0.005),
-      P('frameT', 'Birch frame thickness', 0.025, 0.012, 0.04, 0.001),
-      P('frameW', 'Birch frame width (measured 44)', 0.044, 0.03, 0.07, 0.001)],
-    build: poang,
+  // 0045
+  shelf: {
+    title: 'Shelf (fabrication)',
+    note: 'A low, long open sideboard (0045b: 1300 x 450 x 730, two bays) along the back wall from the desk end towards the front right corner, where the tall cabinet stood. Position is its back corner nearest the window. It holds the two prints (middle shelf), pens and a cutter (top) and folded A2 tracing paper (bottom). On the site the shelf, its things and the money plant are the "Fabrication" click.',
+    params: [...place(0.725, -0.5),
+      P('W', 'Width', 1.3, 0.3, 1.6, 0.005),
+      P('D', 'Depth', 0.45, 0.2, 0.6, 0.005),
+      P('H', 'Height (the desk top is 740)', 0.73, 0.5, 1.2, 0.005),
+      P('mid', 'Middle shelf, height of its underside', 0.36, 0.15, 0.7, 0.005)],
+    build: shelf,
   },
-  cabinet: {
-    title: 'Cabinet with the posters',
-    note: 'From your photos. Position is its back corner nearest the window. The posters are placeholders and stay the "Architecture" click on the site.',
-    params: [...place(0.84, -0.5),
-      P('W', 'Width', 0.58, 0.3, 1.2, 0.005),
-      P('D', 'Depth', 0.36, 0.2, 0.6, 0.005),
-      P('H', 'Height', 2.1, 0.8, 2.4, 0.005),
-      P('split', 'Door split, from the left', 0.5, 0, 1, 0.01, '%'),
-      P('shelf', 'Line across the front, height', 0.8, 0, 2.2, 0.005),
-      P('posterY', 'Posters, height of their middle', 1.44, 0.4, 2.1, 0.005)],
-    build: cabinet,
+  tackboard: {
+    title: 'Tackboard (architecture)',
+    note: 'Cork in a thin wooden frame on the wall over the sideboard (0045b: as wide as it, 950 high, 150 mm above its top), with six placeholder drawings pinned up: a plan, a section, a site sketch, a long elevation, a round diagram and a detail. Position is its bottom corner nearest the window, on the wall. On the site it is the "Architecture" click.',
+    params: [...place(0.725, -0.5, 0, 0.88),
+      P('W', 'Width', 1.3, 0.3, 1.6, 0.005),
+      P('H', 'Height', 0.95, 0.3, 1.2, 0.005)],
+    build: tackboard,
+  },
+  'workshop-table': {
+    title: 'Workshop table (making)',
+    note: 'A birch top on two trestles, with a cutting mat, a steel rule, a cutter, glue and a half-built card model, in place of the armchair. Position is the middle of the table; at Turn 90 its length runs along the window wall. 0045b: your sketch puts it at the front left, where the armchair stood, past the edge of the rug, its long side parallel to the window wall. On the site it is the "Furniture and making" click.',
+    params: [...place(0.8, 1.75, 90),
+      P('L', 'Length (along x)', 1.0, 0.6, 1.6, 0.005),
+      P('D', 'Depth', 0.55, 0.4, 0.9, 0.005),
+      P('H', 'Height', 0.75, 0.6, 0.95, 0.005)],
+    build: workshopTable,
   },
   rug: {
     title: 'Rug (jute)',
@@ -701,8 +833,9 @@ export const FURNITURE = {
       const y = PLANTER_TOP - 0.015;   // note 2: the soil 15 mm below the rim
       const avoid = toLocal([Box(-2, 0, -2, F.xf1 + 0.015, 3, 3),
         ...handles.map((z) => Box(F.xf1, F.yF + p.handleY - 0.2, z - 0.03, F.xf1 + 0.09, F.yF + p.handleY + 0.06, z + 0.03))], s);
-      return group(await planter(), soil(PLANTER_IN, y),
-        at(lily({ height: s.height, spread: s.spread, leafLen: s.leafLen, n: s.leaves, seed: 19, sprouts: s.sprouts, stemR: s.stemR, avoid: avoid.map((b) => b.clone().translate(V([0, -y, 0]))) }), 0, y, 0));
+      const leaves = at(lily({ height: s.height, spread: s.spread, leafLen: s.leafLen, n: s.leaves, seed: 19, sprouts: s.sprouts, stemR: s.stemR, avoid: avoid.map((b) => b.clone().translate(V([0, -y, 0]))) }), 0, y, 0);
+      leaves.userData.nudge = (a) => { leaves.rotation.z = -0.045 * a; };   // 0045: on the window's hover the leaves lean 2.5 degrees into the room, as in a draught
+      return group(await planter(), soil(PLANTER_IN, y), leaves);
     },
   },
   pothos: {

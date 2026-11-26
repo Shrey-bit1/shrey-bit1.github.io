@@ -5,6 +5,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shrey Tatamiya</title>
+<link rel="icon" href="favicon.ico" sizes="16x16 20x20 24x24 32x32 48x48">
+<script>try{if(localStorage.getItem('theme')==='dark')document.querySelector('link[rel=icon]').href='favicon-night.ico'}catch(e){}</script>
 <meta name="description" content="Shrey Tatamiya. Computational design and architecture.">
 <!-- 0020: the link preview (LinkedIn, messages): preview.png, the room by day with the name. -->
 <meta property="og:title" content="Shrey Tatamiya">
@@ -19,15 +21,15 @@
 <style>
   /* Jost (SIL Open Font License), close to the Futura of the old portfolio's headings. */
   @font-face { font-family: Jost; src: url(fonts/jost-latin.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
-  :root { --paper: #f5f5f4; --ink: #111; --grey: #8a8a8a; }
+  :root { --paper: #f5f5f4; --ink: #111; --grey: #8a8a8a; --halo: var(--paper); --in: cubic-bezier(.33, 1, .68, 1); --out: cubic-bezier(.55, 0, .75, .6); --in-t: .25s; --out-t: .28s; }   /* 0041: one in and one out curve for the link line, the tint (stepFade reads them) and the label */
   /* 0014: night, light lines on dark grey. The colours match NIGHT in lib/draw.js. */
-  :root[data-theme=dark] { --paper: #171717; --ink: #ebebeb; --grey: #9a9a9a; }
+  :root[data-theme=dark] { --paper: #171717; --ink: #ebebeb; --grey: #9a9a9a; --halo: #303030; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); }
   body { font: 16px/1.5 Arial, Helvetica, sans-serif; }
   canvas { display: block; touch-action: manipulation; }
   a { color: inherit; text-decoration: none; }
-  a:hover, a:focus-visible, a.lit { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
   :focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+  #menu a:focus-visible, .run:focus-visible { outline: none; }   /* 0034: the dimension line replaces the ring */
 
   /* 0020: laid out like a spread of the old portfolio (Desk input/Style reference/layout-reference.png):
      running heads top left and right, a rule and the credit at the foot, the title a fifth of the
@@ -36,7 +38,6 @@
   .run { position: fixed; top: 2.2vh; font: 400 max(12px, .95vh) Jost, sans-serif; }
   #name-link { left: 3vw; }
   #theme { right: 3vw; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
-  #theme:hover, #theme:focus-visible { text-decoration: underline; text-underline-offset: .2em; }
   #foot { position: fixed; left: 0; right: 0; bottom: 0; height: 3.4vh; border-top: 1px solid var(--ink); pointer-events: none; }
   /* 0017: swisstopo asks to be credited where its data is shown */
   #credit { position: absolute; left: 3vw; top: .5vh; font: 400 max(11px, .85vh) Jost, sans-serif; opacity: .7; pointer-events: auto; }
@@ -48,8 +49,62 @@
   #text > * { position: absolute; left: 0; margin: 0; pointer-events: auto; }
   #title { top: 20.6vh; font: 700 max(24px, 2.6vh) / 1.15 Jost, sans-serif; letter-spacing: .005em; }
   #sub { top: 36vh; font: 500 max(17px, 1.75vh) / 1.3 Jost, sans-serif; }
-  #menu { top: 51vh; display: grid; justify-items: start; font: 400 max(15px, 1.45vh) / 1.35 Arial, Helvetica, sans-serif; }
-  #menu a[aria-current=page] { text-decoration: underline; text-underline-offset: .2em; }
+  #menu { top: 51vh; display: grid; justify-items: start; font: 400 max(15px, 1.45vh) / 1.7 Arial, Helvetica, sans-serif; }
+
+  /* 0034, 0041: a dimension line under the link (hover, focus, tap, current page): a 1 px line with a mark at each end,
+     drawn as a mask on ::after. The line grows from the left in --in-t; each end mark draws on when the line reaches it
+     (left at once, right from 200 ms; out: right first, left last). Menu: an arrowhead slides in from outside the line's end
+     (the box clips it), full size. .run: a 1 x 5 px tick grows from the line outward. The vars are registered so they animate. */
+  @property --lw { syntax: '<length-percentage>'; inherits: false; initial-value: 0px; }
+  @property --lm { syntax: '<length>'; inherits: false; initial-value: 0px; }
+  @property --rm { syntax: '<length>'; inherits: false; initial-value: 0px; }
+  #menu a { position: relative; }
+  #menu a::after, .run::after {
+    content: ""; position: absolute; left: 0; right: 0; height: 5px; pointer-events: none;
+    -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+    background: var(--ink);
+    transition: --lw var(--out-t) var(--out) .04s, --rm .08s var(--out) 0s, --lm .08s var(--out) .2s;
+  }
+  /* Arial rows: the line is .68em under the row's middle (about 5.7 px under the baseline). */
+  #menu a::after {
+    top: calc(50% + .68em - 1.5px);
+    -webkit-mask-size: var(--lw) 1px, 4px 5px, 4px 5px; mask-size: var(--lw) 1px, 4px 5px, 4px 5px;
+    -webkit-mask-position: 0 50%, left calc(var(--lm) - 4px) top 0, right calc(var(--rm) - 4px) top 0;
+    mask-position: 0 50%, left calc(var(--lm) - 4px) top 0, right calc(var(--rm) - 4px) top 0;
+    -webkit-mask-image: linear-gradient(#000, #000),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'%3E%3Cpath d='M0 0h1v5H0zM1 2.5 4 1v3z'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'%3E%3Cpath d='M3 0h1v5H3zM3 2.5 0 1v3z'/%3E%3C/svg%3E");
+    mask-image: linear-gradient(#000, #000),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'%3E%3Cpath d='M0 0h1v5H0zM1 2.5 4 1v3z'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'%3E%3Cpath d='M3 0h1v5H3zM3 2.5 0 1v3z'/%3E%3C/svg%3E");
+  }
+  /* The running heads (Jost, deeper descenders, "Night" has a g): ticks only, 1 x 5 px. */
+  .run::after {
+    top: calc(1.32em + .7px);
+    -webkit-mask-size: var(--lw) 1px, 1px var(--lm), 1px var(--rm); mask-size: var(--lw) 1px, 1px var(--lm), 1px var(--rm);
+    -webkit-mask-position: 0 50%, 0 50%, 100% 50%; mask-position: 0 50%, 0 50%, 100% 50%;
+    -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000), linear-gradient(#000, #000);
+    mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000), linear-gradient(#000, #000);
+  }
+  #menu a:focus-visible::after, #menu a.lit::after, #menu a[aria-current=page]::after, .run:focus-visible::after {
+    --lw: 100%; --lm: 4px; --rm: 4px;
+    transition: --lw var(--in-t) var(--in) 0s, --lm .08s var(--in) 0s, --rm .08s var(--in) .2s;
+  }
+  .run:focus-visible::after { --lm: 5px; --rm: 5px; }
+  @media (hover: hover) {
+    #menu a:hover::after, .run:hover::after { --lw: 100%; --lm: 4px; --rm: 4px; transition: --lw var(--in-t) var(--in) 0s, --lm .08s var(--in) 0s, --rm .08s var(--in) .2s; }
+    .run:hover::after { --lm: 5px; --rm: 5px; }
+  }
+  /* 0037, 0041: the leader-line label of the hovered object, fixed at the object. In: the line 250 ms --in, the dot at once, the
+     text from 100 ms. Out: line and text together on --out (280 ms), the dot last (180 ms delay, 400 ms in all). */
+  #tag { position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; user-select: none; overflow: visible; --sw: 1; }
+  #tag path { fill: none; stroke: var(--ink); stroke-width: var(--sw); stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset var(--out-t) var(--out); }
+  #tag circle { fill: var(--ink); stroke: var(--halo); stroke-width: 4; paint-order: stroke; opacity: 0; transition: opacity .22s var(--out) .18s; }
+  #tag text { fill: var(--ink); stroke: var(--halo); stroke-width: 3px; paint-order: stroke; opacity: 0; font: 400 max(12px, .95vh) Jost, sans-serif; transition: opacity var(--out-t) var(--out); }
+  #tag .on path { stroke-dashoffset: 0; transition: stroke-dashoffset var(--in-t) var(--in); }
+  #tag .on circle { opacity: 1; transition: opacity .1s var(--in); }
+  #tag .on text { opacity: 1; transition: opacity .15s var(--in) .1s; }
+  #tag .now * { transition: none !important; }
   #title, #sub { transition: opacity .3s; }
   #text.leaving #title, #text.leaving #sub { opacity: 0; }
 
@@ -70,9 +125,10 @@
     #sub { font-size: 17px; margin-top: 6px; }
     #menu { margin-top: 3vh; font-size: 16px; line-height: 1.7; }
     #credit { left: 16px; }
+    #tag text { font-size: 13px; }
     #foot { height: 28px; }
   }
-  @media (prefers-reduced-motion: reduce) { #title, #sub { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { #title, #sub, #menu a::after, .run::after, #tag * { transition: none !important; } }   /* 0041: this also stops the --lw, --lm, --rm transitions */
 </style>
 <script type="importmap">
   { "imports": {
@@ -85,6 +141,7 @@
 <a id="name-link" class="run" href="#/">Shrey Tatamiya</a>
 <button id="theme" class="run" type="button" title="Day or night">Night</button>
 <div id="picture"></div>
+<svg id="tag" aria-hidden="true"></svg>
 <main id="text">
   <h1 id="title">Shrey Tatamiya</h1>
   <p id="sub">Computational design and architecture</p>
@@ -99,7 +156,7 @@
 // the model bench saved (bench.html), so it looks the same here and on the bench. Needs a
 // local server: python serve.py
 import * as THREE from 'three';
-import { PAPER, VIEW_DIR, group, makeInk, makeLights, fitSun, applyTheme, themeButton, THEME, glowing } from './lib/draw.js';
+import { PAPER, VIEW_DIR, group, makeInk, makeLights, fitSun, applyTheme, themeButton, THEME, glowing, SHADOW_ONLY } from './lib/draw.js';
 THEME.hoverGlow = true;   // 0014: at night the screens light up while hovered
 import { saved, make } from './objects/index.js';
 import * as shell from './objects/room-shell.js';
@@ -113,18 +170,9 @@ const HOME_PHONE = { target: [0.42, 1.08, -0.1] };
 // The room shell's settings, as saved on the bench (or its defaults), and what follows from them.
 const SHELL = (await saved('room-shell')).settings;
 
-// 0008: the furniture and plants (chairs, cabinet, rug, the four plants) are bench objects,
+// 0008: the furniture and plants (chairs, shelf, rug, the four plants) are bench objects,
 // built in objects/furniture.js and made here through make(), like the room shell.
-
-// The cabinet is made once: the scenery draws it, the Architecture item takes its posters.
-// The posters keep where they stand and the cabinet's look when they are lifted out.
-const cabinetMade = saved('cabinet').then(async (c) => {
-  const made = await make('cabinet', c.settings);
-  made.root.updateMatrixWorld(true);
-  made.posters = new THREE.Group().attach(made.root.getObjectByName('posters'));
-  made.posters.userData.style = made.root.userData.style;
-  return made;
-});
+const made = async (id) => (await make(id, (await saved(id)).settings)).root;
 
 // The things you can click. To swap in a real model, change only its `build`.
 // A build returns any Object3D, or a promise of one. Model units must be metres.
@@ -143,28 +191,47 @@ const ITEMS = [
     ),
   },
   {
-    title: 'Models and fabrication',
+    // 0045: the shelf beside the desk, with the two prints (your STL files, at their real size) on its middle shelf,
+    // the pens and the tracing paper, and the money plant on top: all one click. The address stays #/models.
+    title: 'Fabrication',
     slug: 'models', sub: '3D models',
     color: 0xf2a98c,
-    camFrom: 'print-15',
-    turn: -30,   // 0015: off-axis towards the window, so the pale print shows beside the dark one (+15 hid it). 0017: 30°, so they stand apart
-    tilt: 20,    // 0017: from a little above, looking down at them, so more of each shows
-    // 0007: the two prints are your STL files, bench objects at their real size. The pale wide
-    // one stands under the screen, right of the foot; the dark one in the right corner.
-    build: async () => group(
-      (await make('print-wide', (await saved('print-wide')).settings)).root,
-      (await make('print-15', (await saved('print-15')).settings)).root,
-      // 0014: the bowl with the bulb is gone (your bench note); the two prints are the click.
-    ),
+    camFrom: 'shelf',
+    turn: 20, tilt: 25,   // 0045b: from the front right and a little above, so the workshop table at the front left stays out of the line to the sideboard
+    build: async () => group(await made('shelf'), await made('print-wide'), await made('print-15'), await made('pothos')),
   },
   {
     title: 'Architecture',
     slug: 'architecture', sub: 'Projects',
     color: 0xb8d4c8,
-    camFrom: 'cabinet',
-    // 0008: the posters are part of the cabinet bench object; they are lifted out of it here,
-    // where they stand, so they alone are the click.
-    build: async () => (await cabinetMade).posters,
+    camFrom: 'tackboard',
+    build: () => made('tackboard'),   // 0045: the tackboard over the shelf, in place of the posters on the cabinet
+  },
+  {
+    title: 'Furniture and making',
+    slug: 'making', sub: 'Projects',
+    color: 0xb9cde4,   // 0045: a pale blue, apart in hue from the salmon shelf and the green board
+    camFrom: 'workshop-table',
+    turn: 30, tilt: 22,   // 0045 review: 30 degrees off its end, from a little above, looking away from the desk chair and the cat
+    build: () => made('workshop-table'),
+  },
+  {
+    // 0045: the window is part of the room shell, so its parts are taken over (adopt), not built. Its frame and
+    // sashes tint; the glass, handles, stay, blind and what stands on the sill are the click too, so nothing in it
+    // flickers. It flies to the ?view=window framing (window()), with the room cut away 150 mm in front of the glass.
+    title: 'About and contact',
+    slug: 'about', sub: 'About',
+    color: 0xd0c8dc,   // a pale lilac-grey
+    adopt: () => {
+      const parts = [], nudges = [];
+      shellRoot?.traverse((o) => { if (o.isMesh && /^Window (frame|sash|glass|handle|stay)|^Blind$/.test(o.userData.layer)) { parts.push(o); o.userData.hot = /^Window (frame|sash)$/.test(o.userData.layer); o.userData.tag = o.userData.layer === 'Window glass'; } });
+      for (const root of sill) root.traverse((o) => { if (o.isMesh) parts.push(o); if (o.userData.nudge) nudges.push({ part: o, ink: root, a: 0 }); });
+      return { parts, nudges };
+    },
+    view: () => {
+      const f = shell.frame(SHELL);
+      return { ...windowView(), zoom: zoomToFit(f.z1 - f.z0, f.yT - f.yF, 0.92), hide: NONE, sec: null };
+    },
   },
 ];
 
@@ -177,10 +244,10 @@ const SCENERY = [
   async function speaker() { return (await make('speaker', (await saved('speaker')).settings)).root; },
   // 0008: the furniture and plants, as saved on the bench.
   // 0011: the desk things and the things on the sill, as saved on the bench.
-  ...['rug', 'desk-chair', 'armchair', 'dracaena', 'desk-plant', 'sill-plant', 'pothos',
-    'desk-mat', 'keyboard', 'mouse', 'laptop-stand', 'remote', 'earbuds', 'book', 'power-bank', 'sill-things'].map((id) =>
-    Object.defineProperty(async () => (await make(id, (await saved(id)).settings)).root, 'name', { value: id })),
-  async function cabinet() { return (await cabinetMade).root; },   // its posters are the Architecture item
+  // 0045: the armchair and the tall cabinet are gone; the money plant is part of the shelf's click.
+  ...['rug', 'desk-chair', 'dracaena', 'desk-plant', 'sill-plant',
+    'desk-mat', 'keyboard', 'mouse', 'laptop-stand', 'remote', 'earbuds', 'book', 'power-bank', 'sill-things', 'cat'].map((id) =>
+    Object.defineProperty(() => made(id), 'name', { value: id })),
   async function glow() {
     // The light strip's glow, painted on the wall. Lines draw over it, so the ink stays ink.
     // 0015: at night it is as bright as the strip's light (the monitor's 'strip' setting).
@@ -189,6 +256,7 @@ const SCENERY = [
     c.width = c.height = 1024;
     const g = c.getContext('2d');
     const spot = (x, y, r, rgb, a) => {
+      x += 30;   // 0038: the plane now starts 60 mm further left, so the painted spots keep their place
       const grad = g.createRadialGradient(x, y, 0, x, y, r);
       grad.addColorStop(0, `rgba(${rgb},${a})`);
       grad.addColorStop(1, `rgba(${rgb},0)`);
@@ -201,9 +269,9 @@ const SCENERY = [
     spot(60, 660, 360, '245,140,60', 0.24);     // orange end on the left, as in the photos
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(1.98, 2.45),
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(2.04, 2.45),
       new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, transparent: true, depthWrite: false }));
-    plane.position.set(0.47, 2.45 / 2, -0.4992);
+    plane.position.set(0.44, 2.45 / 2, -0.4992);   // 0038: reaches x -0.58, behind the column's face (-0.57), so no unlit strip beside it
     plane.userData.plain = true;
     // 0014: at night the glow adds light to the dark wall instead of laying a haze over it.
     plane.userData.onTheme = (dark) => {
@@ -235,71 +303,277 @@ const redraw = () => { dirty = true; };
 
 // One broken object is logged and left out. The rest of the page carries on.
 const ink = makeInk();
+const idles = [];   // 0042: objects that move on their own (userData.idle(now, on)), see frame()
 const pickable = [], roots = [];   // roots: everything drawn, for the straight-on lines (0014)
+// 0036: what an opened view may leave out, whole, when it stands between the camera and the page's
+// object: these pieces of furniture and the window unit of the shell (tagged in room-shell.js).
+// Their lines are their own objects (userData.unit), so they fade with them. The desk things,
+// the desk, the speaker and every item are never left out.
+const HIDEABLE = new Set(['desk-chair', 'dracaena', 'desk-plant', 'sill-plant', 'rug']);
+const unitRoots = new Map();
+let shellRoot = null;
+const sill = [];   // 0045: the sill plant and the sill things, part of the window's click
 const t0 = performance.now();
 for (const build of SCENERY) {
   try {
     const object = await build();
+    if (HIDEABLE.has(build.name)) { object.userData.unit = build.name; unitRoots.set(build.name, object); }
+    if (build.name === 'roomShell') shellRoot = object;
+    if (build.name === 'sill-plant' || build.name === 'sill-things') sill.push(object);
     const meshes = ink.lineify(object);
     scene.add(object);
     roots.push(object);
-    pickable.push(...meshes.filter((m) => !m.userData.seeThrough));   // 0009: the money plant lets clicks through to the posters
+    object.traverse((o) => { if (o.userData.idle) idles.push({ f: o.userData.idle, root: o }); });   // 0042
+    pickable.push(...meshes.filter((m) => !m.userData.seeThrough));   // 0009: what lets clicks through (userData.seeThrough)
   } catch (error) { console.error(`Scenery "${build.name}" failed:`, error); }
 }
+const glows = (item) => { let lit = false; item.root?.traverse((o) => { lit ||= !!o.userData.glow; }); return lit; };   // 0032: has a screen light that follows the hover fade
 for (const item of ITEMS) {
-  item.meshes = [];
+  item.meshes = []; item.glows = false; item.nudges = [];
   try {
+    if (item.adopt) {   // 0045: the window: parts of the scenery, already drawn and pickable
+      const { parts, nudges } = item.adopt();
+      item.root = new THREE.Group();
+      parts.forEach((m) => { m.userData.item = item; });
+      item.meshes = parts; item.nudges = nudges;
+      continue;
+    }
     const object = item.root = await item.build();
     item.close = (await saved(item.camFrom)).settings.close ?? 0.6;
+    // 0045: a part that moves on hover (userData.nudge) gets its own lines, so it alone is inked again while it moves.
+    object.traverse((o) => { if (o.userData.nudge) { o.userData.unit = `nudge-${item.slug}-${item.nudges.length}`; item.nudges.push({ part: o, ink: o, a: 0 }); } });
     item.meshes = ink.lineify(object, item);
     scene.add(object);
     roots.push(object);
     pickable.push(...item.meshes);
+    item.glows = glows(item);
   } catch (error) { console.error(`"${item.title}" failed:`, error); }
 }
 const isoLines = ink.drawLines();
 scene.add(isoLines);
 console.info(`Room built and inked: ${Math.round(performance.now() - t0)} ms`);
+// 0036: the units. `a` is how much of it shows (1 whole, 0 left out); `lines` its iso lines.
+const meshesOf = (root) => { const m = []; root.traverse((o) => o.isMesh && m.push(o)); return m; };
+const units = new Map([...unitRoots].map(([name, root]) => [name, { name, root, meshes: meshesOf(root), a: 1 }]));
+if (shellRoot) units.set('window', { name: 'window', root: null, meshes: meshesOf(shellRoot).filter((m) => m.userData.unit === 'window'), a: 1 });
+for (const u of units.values()) {
+  u.lines = isoLines.children.filter((c) => c.userData.unit === u.name);
+  u.box = new THREE.Box3();
+  u.meshes.forEach((m) => u.box.expandByObject(m));
+}
 renderer.shadowMap.needsUpdate = true;
 applyTheme(scene, sun);   // 0014: day or night, as last chosen
 themeButton(document.getElementById('theme'), scene, sun, () => {
   renderer.shadowMap.needsUpdate = true;   // the screen's light and its shadows come and go with night
+  [...fades.keys()].forEach((i) => tint(i, i === hovered ? i.color : null));   // 0028: no fade runs into the instant day or night recolour (tint ends it)
   if (hovered) tint(hovered, hovered.color);
   redraw();
 });
 
 // Hover
 let hovered = null;
-const glows = (item) => { let lit = false; item.root?.traverse((o) => { lit ||= !!o.userData.onHover; }); return lit; };
-function tint(item, color) {
+const litMeshes = (item) => { const hots = item.meshes.filter((m) => m.userData.hot); return hots.length ? hots : item.meshes; };
+function tint(item, color, keep = false) {   // keep: opened at night, a screen's colour goes back to its tone and its light stays (0015)
   redraw();
-  // 0014: at night the screens light up instead of taking a colour.
-  if (THEME.dark && glows(item)) return glowing(item.root, color !== null);
-  const hots = item.meshes.filter((m) => m.userData.hot);
-  (hots.length ? hots : item.meshes).forEach((m) => m.material.color.set(color ?? m.userData.tone));
+  fades.delete(item);   // 0028: an instant tint ends any fade on it, on the exact colour
+  const held = keep && THEME.dark && item.glows;
+  item.held = held;   // no hue left to fade out when it goes back (stepFade)
+  if (!held) {
+    item.a = color === null ? 0 : 1;   // 0031: how lit it is, 0 or 1 here
+    if (THEME.dark && item.glows) glowing(item.root, color === null ? 0 : 1);   // 0014: at night the screens light up (0041: and take their hue too)
+  }
+  litMeshes(item).forEach((m) => m.material.color.set(color ?? m.userData.tone));
+  nudge(item, color === null ? 0 : 1);
+}
+// 0045: each new click answers its hover with one small movement (the shelf's top tracing sheet slides out, a sheet on
+// the board lifts at its foot, the cutter slides along the rule, the sill plant leans). It follows the tint's eased a,
+// and the moving part's lines are inked again. Only at home; anywhere else the part is at rest.
+function nudge(item, a) {
+  if (state !== 'home' || REDUCED) a = 0;
+  for (const n of item.nudges ?? []) {
+    if (n.a === a) continue;
+    n.a = a;
+    n.part.userData.nudge(a);
+    reink(n.ink);
+    if (a === 0 || a === 1) renderer.shadowMap.needsUpdate = true;
+    dirty = true;
+  }
+}
+// 0028, 0031, 0041: every hover (mouse, menu, tap). The highlight eases on the CSS --in (250 ms) and --out (280 ms) curves, sampled here.
+// a is how far the colour is from its tone to the hover colour. At night a screen's light follows the same a (0032), not the colour.
+const fades = new Map();
+const bez = (x1, y1, x2, y2) => (x) => {   // a cubic-bezier(x1, y1, x2, y2) as a function of time
+  let lo = 0, hi = 1, t = x;
+  for (let i = 0; i < 20; i++) { const u = 1 - t; (3 * u * u * t * x1 + 3 * u * t * t * x2 + t ** 3 < x ? (lo = t) : (hi = t)); t = (lo + hi) / 2; }
+  const u = 1 - t; return 3 * u * u * t * y1 + 3 * u * t * t * y2 + t ** 3;
+};
+const curve = (name) => bez(...getComputedStyle(document.documentElement).getPropertyValue(name).match(/[\d.]+/g).map(Number));
+const EASE_IN = curve('--in'), EASE_OUT = curve('--out');
+if (/[?&](tune|debug)\b/.test(location.search)) window.__fade = () => [...fades].map(([i, f]) => [i.slug, f.a, litMeshes(i)[0].material.color.getHexString(), (() => { const k = []; i.root.traverse((o) => { if (o.userData.k !== undefined) k.push(o.userData.k); }); return k; })()]);   // debug only, never on the public page
+function paint(item, color) {
+  const on = color !== null, a0 = fades.get(item)?.a ?? item.a ?? 0;
+  if (a0 === (on ? 1 : 0)) {   // already there
+    if (fades.has(item)) tint(item, on ? color : null);   // 0045: in and out before a frame (a quick menu sweep) left the fade in running on, so it stuck lit
+    return;
+  }
+  if (on) item.held = false;
+  fades.set(item, { on, a0, a: a0, t0: null, ms: on ? 250 : 280, to: new THREE.Color(color ?? item.color) });   // t0 is set by the first frame
+  redraw();
+}
+function stepFade(now) {
+  for (const [item, f] of fades) {
+    f.t0 ??= now - 1000 / 60;   // frame 1 already shows a step
+    const t = Math.min(Math.max((now - f.t0) / f.ms, 0), 1);
+    f.a = item.a = f.on ? f.a0 + (1 - f.a0) * EASE_IN(t) : f.a0 * (1 - EASE_OUT(t));
+    const w = item.held ? 0 : f.a;   // 0041: a screen opened at night has no hue to fade out
+    if (THEME.dark && item.glows) glowing(item.root, t < 1 ? f.a : (f.on ? 1 : 0));   // 0032: the screen's light, on the same a
+    litMeshes(item).forEach((m) => (t < 1 ? m.material.color.set(m.userData.tone).lerp(f.to, w) : m.material.color.set(f.on ? f.to : m.userData.tone)));
+    nudge(item, t < 1 ? f.a : (f.on ? 1 : 0));   // 0045
+    if (t === 1) fades.delete(item);
+    dirty = true;
+  }
 }
 function setHover(item) {
   if (item === hovered) return;
-  if (hovered) tint(hovered, null);
-  if (item) tint(item, item.color);
+  if (hovered) paint(hovered, null);
+  if (item) paint(item, item.color);
   hovered = item;
+  item ? tagShow(item) : tagHide();   // 0037
   lightLink(item);   // 0020
   canvas.style.cursor = item ? 'pointer' : '';
 }
-const ray = new THREE.Raycaster();
-function pick(e) {
-  const ndc = new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function rayHit(x, y) {   // 0037: the hit itself (mesh and point), pickAt's item
+  ndc.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2);
   ray.setFromCamera(ndc, camera);
   // First hit only, so an object behind another one does not react.
-  return ray.intersectObjects(pickable, false)[0]?.object.userData.item ?? null;
+  // 0036: what an opened view has left out does not catch the ray.
+  return ray.intersectObjects(pickable, false).find((h) => (units.get(h.object.userData.unit)?.a ?? 1) > 0) ?? null;
+}
+const pickAt = (x, y) => rayHit(x, y)?.object.userData.item ?? null;
+
+// 0037, 0041: the leader-line label. Three groups, one per item (dot, text, leader + shoulder), in #tag. A is the dot, on
+// the object: the hot mesh with the largest box on screen, the same from the mouse, the menu, the keyboard and a tap. The
+// leader goes out from A at 45 degrees (15.6 px each way, 22 px long) in the item's own direction DIR, then a level shoulder
+// away from A with the text over it. It flips in x (the whole leader leans toward the text) only if the text would leave
+// #picture by 12 px. Nothing follows the cursor, and nothing runs while idle.
+const tagBox = document.getElementById('tag'), TAGNS = 'http://www.w3.org/2000/svg', REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DIR = { models: { x: 1, y: 1 }, apps: { x: -1, y: -1 }, architecture: { x: -1, y: -1 }, making: { x: 1, y: 1 }, about: { x: -1, y: 1 } };   // 0045: down-right off the shelf and the table, up-left onto the corner wall and (from the top rail) onto the bare wall over the monitor, down-left from the glass
+const tags = new Map(ITEMS.map((item) => {
+  const mk = (n, a = {}) => { const e = document.createElementNS(TAGNS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const t = { item, g: mk('g'), text: mk('text'), path: mk('path', { pathLength: 1 }), dot: mk('circle', { r: 2 }), A: { x: 0, y: 0 }, w: 0 };
+  t.text.textContent = item.title;   // exactly the menu's title
+  t.g.append(t.text, t.path, t.dot);   // the line over the text's halo, the dot over the line
+  tagBox.append(t.g);
+  return [item, t];
+}));
+let tagNow = null;
+const tagPx = new THREE.Vector3(), tagM = new THREE.Box3();
+const toPx = (v) => { tagPx.copy(v).project(camera); return { x: (tagPx.x + 1) / 2 * innerWidth, y: (1 - tagPx.y) / 2 * innerHeight }; };
+function tagAnchor(t) {
+  camera.updateMatrixWorld();
+  let mesh, big = -1;   // the hot mesh with the largest box on screen
+  const tagged = t.item.meshes.filter((m) => m.userData.tag);   // 0045: an item may say where its label starts
+  for (const m of tagged.length ? tagged : litMeshes(t.item)) {
+    tagM.setFromObject(m);
+    const a = toPx(tagM.min), b = toPx(tagM.max), s = Math.abs(a.x - b.x) * Math.abs(a.y - b.y);
+    if (s > big) { big = s; mesh = m; }
+  }
+  tagM.setFromObject(mesh);
+  const c = toPx(tagM.getCenter(new THREE.Vector3()));
+  if (pickAt(c.x, c.y) === t.item) return c;
+  const a = toPx(tagM.min), b = toPx(tagM.max);   // the centre is in a gap or behind another mesh: the nearest point on a grid over the box that picks the item
+  let best = null;
+  for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) {
+    const p = { x: a.x + (b.x - a.x) * i / 8, y: a.y + (b.y - a.y) * j / 8 };
+    if (pickAt(p.x, p.y) === t.item && (!best || Math.hypot(p.x - c.x, p.y - c.y) < Math.hypot(best.x - c.x, best.y - c.y))) best = p;
+  }
+  return best ?? c;
+}
+function tagDraw(t) {
+  const A = t.A, box = rect(), D = DIR[t.item.slug], K = 15.6, L = t.w + 6;
+  const room = (s) => s === 1 ? box.left + box.width - 12 - (A.x + K + L) : (A.x - K - L) - (box.left + 12);   // >= 0: the text fits on that side
+  const s = room(D.x) < 0 && room(-D.x) > room(D.x) ? -D.x : D.x;
+  const ex = A.x + s * K, ey = Math.min(Math.max(A.y + D.y * K, box.top + 16), box.top + box.height - 4);   // y stays inside #picture
+  t.path.setAttribute('d', `M${A.x} ${A.y}L${ex} ${ey}h${s * L}`);
+  t.dot.setAttribute('cx', A.x); t.dot.setAttribute('cy', A.y);
+  t.text.setAttribute('x', ex + s * 3); t.text.setAttribute('y', ey - 4);
+  t.text.setAttribute('text-anchor', s === 1 ? 'start' : 'end');
+}
+function tagShow(item) {
+  if (state !== 'home') return;
+  const t = tags.get(item);
+  if (tagNow && tagNow !== t) tagNow.g.classList.remove('on');
+  tagNow = t;
+  t.A = tagAnchor(t);
+  t.w = t.text.getComputedTextLength();
+  tagDraw(t);
+  t.g.classList.add('on');
+}
+function tagHide() { tagNow?.g.classList.remove('on'); tagNow = null; }
+function tagKill() {   // a flight starts: no label, and nothing retracts
+  const t = tagNow;
+  tagNow = null;
+  if (!t) return;
+  t.g.classList.add('now'); t.g.classList.remove('on');
+  void t.g.getBoundingClientRect();
+  t.g.classList.remove('now');
+}
+function tagResize() {   // the box moved: the same anchor, laid out again with no transition
+  tagBox.style.setProperty('--sw', 1 / devicePixelRatio);   // a hairline: one device pixel
+  const t = tagNow;
+  if (!t) return;
+  t.A = tagAnchor(t); t.w = t.text.getComputedTextLength();
+  tagDraw(t);
+}
+if (/[?&](tune|debug)\b/.test(location.search)) window.__tag = () => [...tags].map(([i, t]) => [i.slug, t.A, pickAt(t.A.x, t.A.y) === i, t.g.classList.contains('on')]);   // debug only
+// 0028: tol 0 (mouse, hover) is the one exact ray. A tap (tol px) that misses looks in rings every
+// 2 px, 16 points each up to 10 px and 8 beyond, inside #picture only; the first ring that reaches anything wins, and the
+// object under most of its points wins.
+const bx = new THREE.Box3(), cv = new THREE.Vector3();
+let boxKey = '', boxes = [];
+function clickBoxes() {   // each clickable mesh's box on screen [x0, y0, x1, y1], a safe superset of its drawn shape; kept while the camera stands still
+  const key = camera.projectionMatrix.elements.join() + camera.matrixWorld.elements.join();
+  if (key === boxKey) return boxes;
+  boxKey = key;
+  return boxes = pickable.map((m) => {
+    bx.setFromObject(m);
+    const r = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < 8; i++) {
+      cv.set(i & 1 ? bx.max.x : bx.min.x, i & 2 ? bx.max.y : bx.min.y, i & 4 ? bx.max.z : bx.min.z).project(camera);
+      const x = (cv.x + 1) / 2 * innerWidth, y = (1 - cv.y) / 2 * innerHeight;
+      r[0] = Math.min(r[0], x); r[1] = Math.min(r[1], y); r[2] = Math.max(r[2], x); r[3] = Math.max(r[3], y);
+    }
+    return r;
+  });
+}
+function pick(e, tol = 0) {
+  const hit = pickAt(e.clientX, e.clientY);
+  if (hit || !tol) return hit;
+  const box = rect(), near = clickBoxes();
+  for (let d = 2; d <= tol; d += 2) {
+    if (!near.some((b) => Math.hypot(Math.max(b[0] - e.clientX, 0, e.clientX - b[2]), Math.max(b[1] - e.clientY, 0, e.clientY - b[3])) <= d)) continue;   // the ring reaches no clickable box
+    const votes = new Map();
+    const n = d > 10 ? 8 : 16;   // 4x CPU throttle budget: fewer points on the outer rings
+    for (let k = 0; k < n; k++) {
+      const a = (k + 0.5) * 2 * Math.PI / n, x = e.clientX + d * Math.cos(a), y = e.clientY + d * Math.sin(a);
+      if (x < box.left || x > box.left + box.width || y < box.top || y > box.top + box.height) continue;
+      const item = pickAt(x, y);
+      if (item) votes.set(item, (votes.get(item) ?? 0) + 1);
+    }
+    if (votes.size) return [...votes].sort((a, b) => b[1] - a[1])[0][0];
+  }
+  return null;
 }
 
 // Camera. 0020: the drawing is fitted into #picture, where the picture is on the old portfolio's
 // spread; the camera's view is offset so its middle is the middle of that box.
 // 0014: the camera looks along `dir` (the isometric VIEW_DIR at home). It is orthographic:
-// parallel lines, no perspective, so it has no focal length; `zoom` sets the scale. `near`
-// cuts away what stands between the camera (40 m out) and the object it flies to.
+// parallel lines, no perspective, so it has no focal length; `zoom` sets the scale. 0036: there
+// is no near cut any more (it sliced walls and plants open); an opened view leaves out whole
+// what stands between the camera (40 m out) and the object it flies to: see inTheWay().
 const look = new THREE.Vector3(), dir = VIEW_DIR.clone(), CAM = 40;
+const NEAR_SWEEP = CAM - 3;   // 0045: where the window page's cut starts, just outside the room
 const flight = { lookFrom: new THREE.Vector3(), lookTo: new THREE.Vector3(), dirFrom: new THREE.Vector3(), turn: new THREE.Quaternion(), t0: 0 };
 let zoom = 1, near = 0.1;
 let state = 'home';     // home | flying | open
@@ -329,9 +603,9 @@ function seen(box, d) {
 // HOME_PHONE's point in the middle, 2.6 m of the drawing across the box.
 function homeView() {
   if (study()) return windowView();
-  if (innerWidth < 800) return { target: new THREE.Vector3(...HOME_PHONE.target), zoom: zoomToFit(2.6, 0), dir: VIEW_DIR, near: 0.1 };
+  if (innerWidth < 800) return { target: new THREE.Vector3(...HOME_PHONE.target), zoom: zoomToFit(2.6, 0), dir: VIEW_DIR, near: 0.1, hide: NONE, sec: null };
   const s = seen(shell.bounds(SHELL), VIEW_DIR);
-  return { target: s.centre, zoom: zoomToFit(s.w, s.h), dir: VIEW_DIR, near: 0.1 };
+  return { target: s.centre, zoom: zoomToFit(s.w, s.h), dir: VIEW_DIR, near: 0.1, hide: NONE, sec: null };
 }
 // 0017: the city outside is always there (objects/skyline.js, the city set in city.json).
 // ?view=window looks straight at the window, with what stands more than 150 mm in front of it
@@ -343,7 +617,7 @@ function windowView() {
 }
 // 0014: the view of a clicked item, head-on. It faces the way its hot parts (screen, posters,
 // prints) face, levelled; the camera centres on them and zooms so they fill `item.close` of
-// the box. Everything more than 120 mm in front of them is cut away.
+// the box. What stands more than 120 mm in front of them is left out (0036: whole, see inTheWay).
 const partsOf = (item) => { const hots = item.meshes.filter((m) => m.userData.hot); return hots.length ? hots : item.meshes; };
 function dirFor(item) {
   const n = new THREE.Vector3(), q = new THREE.Quaternion();
@@ -356,12 +630,16 @@ function dirFor(item) {
 }
 // The lines of the whole scene as seen from `d`: outlines depend on where they are seen from,
 // so a straight-on view needs its own. Worked out once per direction and kept (hidden).
-const lineSets = new Map();
-function linesFor(d) {
-  const key = d.toArray().map((v) => v.toFixed(3)).join();
+// 0036: without the units the view leaves out (`hide`), and with the window section if it has one.
+const lineSets = new Map(), NONE = new Set();
+function linesFor(d, hide = NONE, sec = null) {
+  const key = [...d.toArray().map((v) => v.toFixed(3)), [...hide].sort().join('+'), sec?.key].join();
   if (!lineSets.has(key)) {
-    const ink2 = makeInk(d);
-    for (const r of roots) ink2.lineify(r, null, false, true);
+    const ink2 = makeInk(d), inkFor = (v) => roots.forEach((r) => r.traverse((o) => o.userData.inkFor?.(v)));   // 0044: the cat's contour depends on the view
+    inkFor(d);
+    for (const r of roots) ink2.lineify(r, null, false, true, hide);
+    if (sec) ink2.lineify(sec.root, null, false, true);
+    inkFor(VIEW_DIR);
     const g = ink2.drawLines();
     g.visible = false;
     scene.add(g);
@@ -369,13 +647,108 @@ function linesFor(d) {
   }
   return lineSets.get(key);
 }
-const showLines = (g) => { isoLines.visible = g === isoLines; for (const s of lineSets.values()) s.visible = s === g; redraw(); };
+const sections = new Map();   // 0036: the window sections, one per cut, see sectionFor()
+const showLines = (g) => { isoLines.visible = g === isoLines; for (const s of lineSets.values()) s.visible = s === g; for (const s of sections.values()) s.lines.visible = s.on && g === isoLines; redraw(); };
+
+// 0036: what stands between the camera and an item's parts. Each unit is tested with 5 x 5 rays
+// from the parts' box towards the camera (a box test first); it is left out if a ray meets it
+// more than 120 mm in front of the parts (where the near plane used to be). If that is the
+// window unit, it is cut at z = zc instead of lost whole: the rays reach the window wall's
+// inner face at z = pz + nz (X_IN - px) / nx, and zc is the smallest of those less 30 mm,
+// kept between 200 mm into the opening and the wall's end. The result is kept per item.
+const hides = new Map(), probe = new THREE.Raycaster(), hitAt = new THREE.Vector3();
+function ensureHides() {
+  if (hides.size) return;
+  const t0 = performance.now(), f = shell.frame(SHELL);
+  for (const item of ITEMS) {
+    if (!item.meshes.length || item.view) continue;   // 0045: the window has its own view
+    const box = new THREE.Box3(), n = dirFor(item);
+    for (const m of partsOf(item)) box.expandByObject(m);
+    const s = seen(box, n), across = new THREE.Vector3(0, 1, 0).cross(n).normalize(), up = n.clone().cross(across), from = [];
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) from.push(s.centre.clone().addScaledVector(across, (i / 4 - 0.5) * s.w).addScaledVector(up, (j / 4 - 0.5) * s.h));
+    const hide = new Set();
+    for (const u of units.values()) {
+      const hit = from.some((o) => { probe.set(o, n); return probe.ray.intersectBox(u.box, hitAt) && probe.intersectObjects(u.meshes, false).some((h) => h.distance > s.front + 0.12); });
+      if (hit) hide.add(u.name);
+    }
+    let zc = null;
+    if (hide.has('window')) {
+      // 0036 round 2: the cut goes through the wall pier beside the opening (50 mm before its edge): one cut wall end, a narrow band at the edge of the picture, and no frame or reveal lines cross the desk. The rays' bound (the smallest hit less 30 mm) is far beyond it.
+      const zs = n.x < -1e-6 ? from.map((o) => o.z + n.z * (shell.X_IN - o.x) / n.x) : [Infinity];
+      zc = Math.min(Math.max(Math.min(...zs) - 0.03, f.z0 + 0.2), f.zEnd, f.z0 - 0.05);
+    }
+    hides.set(item, { hide, zc });
+    console.info(`Left out in "${item.title}": ${[...hide].join(', ') || 'nothing'}${zc === null ? '' : `; window cut at z = ${zc.toFixed(3)}`}`);
+  }
+  console.info(`Left-out sets: ${Math.round(performance.now() - t0)} ms`);
+}
+// The window unit cut at z = zc, built once per cut: its own fills, section lines and cut faces
+// (room-shell.js windowSection). Kept hidden until a flight shows it.
+function sectionFor(zc) {
+  const key = zc.toFixed(3);
+  if (!sections.has(key)) {
+    const t0 = performance.now(), root = shell.windowSection(SHELL, zc);
+    root.traverse((o) => { o.userData.unit = 'section'; });
+    ink.lineify(root);
+    root.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+    const lines = ink.drawLines();
+    root.visible = lines.visible = false;
+    scene.add(root, lines);
+    sections.set(key, { key, root, lines, on: false });
+    console.info(`Window section at z = ${key}: ${Math.round(performance.now() - t0)} ms`);
+  }
+  return sections.get(key);
+}
+const showSection = (s, on) => { s.on = on; s.root.visible = on; s.lines.visible = on && isoLines.visible; };
+let shown = new Set(), shownSec = null;   // what the page now showing leaves out, and the section in place of the window
 function viewFor(item) {
+  if (item.view) return item.view();   // 0045
   const box = new THREE.Box3(), n = dirFor(item);
   for (const m of partsOf(item)) box.expandByObject(m);
   // 0017: sized in the camera's own frame (it may look down), so the parts sit in the middle.
   const s = seen(box, n);
-  return { target: s.centre, zoom: zoomToFit(s.w, s.h, item.close), dir: n, near: CAM - s.front - 0.12 };
+  ensureHides();
+  const w = hides.get(item);
+  return { target: s.centre, zoom: zoomToFit(s.w, s.h, item.close), dir: n, near: 0.1, hide: w.hide, sec: w.zc === null ? null : sectionFor(w.zc) };
+}
+
+// 0036: a unit fades out and in with the flight (setUnit, driven from frame()). Furniture at 0 is
+// hidden, and its shadow leaves the shadow map on the frame `a` crosses a half, once each way.
+// The window unit at 0 keeps only its shadow (SHADOW_ONLY), so no sun pours in. Its fills lie
+// just behind the section while they fade (polygon offset), so the two do not fight.
+function setUnit(u, a, pre = false) {
+  const was = u.a;
+  if (a === was && !pre) return;
+  u.a = a;
+  if (!u.root) {
+    if (a === 0 && was > 0) for (const m of u.meshes) { m.userData.fill = m.material; m.material = SHADOW_ONLY; }
+    if (a > 0 && was === 0) for (const m of u.meshes) { m.material = m.userData.fill; m.material.color.set(m.userData.tone); }   // back in today's colour
+  }
+  for (const m of u.meshes) {
+    const mat = m.material;
+    if (mat === SHADOW_ONLY) continue;
+    const b = (m.userData.base ??= { o: mat.opacity, t: mat.transparent }), clear = a === 1;
+    if (mat.transparent !== (b.t || !clear)) { mat.transparent = b.t || !clear; mat.needsUpdate = true; }
+    mat.opacity = b.o * a;
+    if (!u.root) mat.polygonOffsetFactor = mat.polygonOffsetUnits = a < 1 || pre ? 2 : 1;
+  }
+  for (const l of u.lines) { l.visible = a > 0; l.material.opacity = a; l.material.transparent = a < 1; }
+  if (u.root) {
+    u.root.visible = a > 0;
+    if ((was >= 0.5) !== (a >= 0.5)) {
+      for (const m of u.meshes) m.castShadow = a >= 0.5 && !m.userData.noShadow;
+      renderer.shadowMap.needsUpdate = true;
+    }
+  }
+}
+const smooth = (x) => (x = Math.min(Math.max(x, 0), 1)) * x * (3 - 2 * x);
+function fadeUnits(t) {
+  for (const n of flight.out) setUnit(units.get(n), 1 - smooth((t - 0.15) / 0.4));
+  for (const n of flight.back) {
+    setUnit(units.get(n), smooth((t - 0.45) / 0.4));
+    if (n === 'window' && units.get(n).a === 1 && shownSec) { showSection(shownSec, false); shownSec = null; }   // the wall is whole again
+  }
+  if (t === 1) shown = flight.hide;
 }
 function aim() {
   camera.position.copy(look).addScaledVector(dir, CAM);
@@ -386,7 +759,15 @@ function aim() {
 }
 function fly(view, done) {
   state = 'flying';
-  Object.assign(flight, { zoomFrom: zoom, zoomTo: view.zoom, nearFrom: near, nearTo: view.near, t0: performance.now(), done });
+  tagKill();   // 0037
+  Object.assign(flight, { zoomFrom: zoom, zoomTo: view.zoom, nearFrom: near, nearTo: view.near, t0: performance.now(), done, hide: view.hide,
+    out: [...view.hide].filter((n) => !shown.has(n)), back: [...shown].filter((n) => !view.hide.has(n)) });   // 0036: what leaves, what comes back
+  if (view.sec && view.sec !== shownSec) {   // the section stands in the window wall before the wall fades
+    if (shownSec) showSection(shownSec, false);
+    showSection(view.sec, true);
+    shownSec = view.sec;
+  }
+  if (flight.out.includes('window')) setUnit(units.get('window'), 1, true);
   flight.lookFrom.copy(look);
   flight.lookTo.copy(view.target);
   flight.dirFrom.copy(dir);
@@ -409,24 +790,28 @@ function showText(t, item) {
 function open(item) {
   if (!item.meshes.length) return;   // it failed to build
   textBox.classList.add('leaving');
-  if (current && current !== item && !(THEME.dark && glows(current))) tint(current, null);
-  if (current && current !== item && THEME.dark && glows(current)) glowing(current.root, false);
+  if (current && current !== item) tint(current, null, true);
   current = item;
-  hovered = null;
   setHover(item);
   showLines(isoLines);
+  const tOpen = performance.now();
+  runIdles(tOpen, false);   // 0042: the straight-on lines are kept, so they are inked with every idle object at rest
   current.flown = viewFor(item);
-  const lines = linesFor(current.flown.dir);
+  state = 'flying';   // 0045: from here on its hover movement is at rest (nudge), so its straight-on lines match
+  nudge(item, 0);
+  const lines = linesFor(current.flown.dir, current.flown.hide, current.flown.sec);
   fly(current.flown, () => {
     showLines(lines);   // 0014: the straight-on lines, now that it faces it
     // 0015: the hover colour was the cue to click; once there, the object is drawn as it is, so
     // its lines show (at night the light lines vanished on the dark print's orange). The
     // screens' night light stays on.
-    if (!(THEME.dark && glows(item))) tint(item, null);
+    tint(item, null, true);
     state = 'open';
     showText({ title: item.title, sub: item.sub }, item);
     route();   // the address may have changed during the flight
   });
+  tagKill();   // 0037: setHover(item) above drew its label
+  console.info(`Page open "${item.title}": ${Math.round(performance.now() - tOpen)} ms`);   // 0036: the sets, the section and the lines, before the flight starts
 }
 function back() {
   textBox.classList.add('leaving');
@@ -473,9 +858,34 @@ function resize() {
     aim();
   }
   applyOffset();
+  tagResize();   // 0037
 }
 
-renderer.setAnimationLoop((now) => {
+// 0042: an idle object moves only at home, with motion allowed and the tab shown; otherwise it is put
+// back at rest (once). While a part moves its own lines (the unit it is tagged with) are inked again.
+const idleOn = () => state === 'home' && !REDUCED && !document.hidden;
+function reink(root) {
+  const t = performance.now(), unit = root.userData.unit, fresh = makeInk();
+  fresh.lineify(root, null, false, true);
+  for (const old of isoLines.children.filter((c) => c.userData.unit === unit)) { isoLines.remove(old); old.geometry.dispose(); old.material.dispose(); }
+  const drawn = [...fresh.drawLines().children];
+  isoLines.add(...drawn);
+  if (units.has(unit)) units.get(unit).lines = drawn;   // 0045: a unit that fades (the sill plant) fades its new lines
+  reink.ms = performance.now() - t; reink.n = (reink.n ?? 0) + 1;
+}
+function runIdles(now, on = idleOn()) {
+  for (const i of idles) {
+    const c = i.f(now, on);
+    if (!c) continue;
+    reink(i.root);
+    dirty = true;
+    if (c === 'end') renderer.shadowMap.needsUpdate = true;   // the head's shadow, once it has settled
+    if (c === 'end' && i.root.userData.movesAway) for (const [k, g] of lineSets) if (!g.visible) { scene.remove(g); g.children.forEach((l) => { l.geometry.dispose(); l.material.dispose(); }); lineSets.delete(k); }   // 0044: the cat walked, so kept straight-on lines are stale (linesFor makes them again)
+  }
+}
+const frame = (now) => {
+  if (fades.size) stepFade(now);
+  if (idles.length) runIdles(now);
   if (state !== 'flying' && !dirty) return;
   dirty = false;
   if (state === 'flying') {
@@ -484,8 +894,12 @@ renderer.setAnimationLoop((now) => {
     look.lerpVectors(flight.lookFrom, flight.lookTo, k);
     zoom = flight.zoomFrom * (flight.zoomTo / flight.zoomFrom) ** k;   // geometric, so the zoom feels even
     dir.copy(flight.dirFrom).applyQuaternion(new THREE.Quaternion().slerp(flight.turn, k));
-    near = flight.nearFrom + (flight.nearTo - flight.nearFrom) * k ** 3;   // the cut comes in late, as it arrives
+    // 0045: the window page cuts the room away in front of the glass (its near plane, as ?view=window). The cut sweeps
+    // in through the room over the flight's second half, and back out over the first half of the way home.
+    const cut = flight.nearTo > 1 ? smooth((t - 0.5) / 0.5) : flight.nearFrom > 1 ? 1 - smooth(t / 0.5) : 0;
+    near = cut > 0 ? NEAR_SWEEP + (CAM - 0.15 - NEAR_SWEEP) * cut : 0.1;
     aim();
+    fadeUnits(t);   // 0036
     if (t === 1) flight.done();
   }
   // 0020: drawn inside the picture box only, as the picture on the spread. At home the room
@@ -497,20 +911,26 @@ renderer.setAnimationLoop((now) => {
   renderer.setScissor(r.left, innerHeight - r.top - r.height, r.width, r.height);   // from the bottom left, in CSS pixels
   renderer.setScissorTest(true);
   renderer.render(scene, camera);
-});
+};
+renderer.setAnimationLoop(frame);
+if (/[?&]debug\b/.test(location.search)) window.__frame = (T) => { renderer.setAnimationLoop(null); frame(T); };   // debug only: step the loop on one clock
+if (/[?&]debug\b/.test(location.search)) window.__cat = { root: () => idles[0]?.root, go: (n, h) => idles[0]?.root.userData.go(n, h), ink: () => [reink.ms, reink.n], mem: () => ({ ...renderer.info.memory, calls: renderer.info.render.calls, frames: renderer.info.render.frame }) };   // debug only
 
 // Input. Touch: first tap highlights, second tap opens. Mouse: hover, then click.
 let touch = false;
 canvas.setAttribute('role', 'img');
 canvas.setAttribute('aria-label', 'Desk');
 canvas.addEventListener('pointerdown', (e) => { touch = e.pointerType !== 'mouse'; });
-canvas.addEventListener('pointermove', (e) => { if (state === 'home' && e.pointerType === 'mouse') setHover(pick(e)); });
+canvas.addEventListener('pointermove', (e) => {
+  if (state !== 'home' || e.pointerType !== 'mouse') return;
+  setHover(pickAt(e.clientX, e.clientY));
+});
 canvas.addEventListener('pointerleave', (e) => { if (state === 'home' && e.pointerType === 'mouse') setHover(null); });
 canvas.addEventListener('click', (e) => {
   if (state !== 'home') return;
-  const item = pick(e);
+  const item = pick(e, touch ? 22 : 0);
   if (touch && item !== hovered) setHover(item);
-  else if (item) go(item);
+  else if (item) { go(item); route(); }   // 0028: state is 'flying' before the next tap, so no address check is needed
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) go(null); });
 addEventListener('hashchange', route);addEventListener('resize', resize);
@@ -556,10 +976,22 @@ route();   // 0020: an address like #/models opens its page straight away
 // 0014: work out the straight-on lines in the background, one item at a time, so a click
 // does not wait for them.
 const idle = window.requestIdleCallback ?? ((f) => setTimeout(f, 300));
+// 0036: first what each view leaves out (and its window section), the same as a click would, then the lines.
+// The first pass also lets the fills' blended variant compile now, so a fade does not stall.
+function warm() {
+  const t0 = performance.now(), flipped = [];
+  for (const u of units.values()) for (const m of u.meshes) if (m.material !== SHADOW_ONLY && !m.material.transparent) { m.material.transparent = true; m.material.needsUpdate = true; flipped.push(m.material); }
+  renderer.compile(scene, camera);
+  for (const mat of flipped) { mat.transparent = false; mat.needsUpdate = true; }
+  console.info(`Fade shaders ready: ${Math.round(performance.now() - t0)} ms`);
+}
 ITEMS.forEach((item, i) => setTimeout(() => idle(() => {
-  const t0 = performance.now();
-  linesFor(dirFor(item));
-  console.info(`Straight-on lines for "${item.title}": ${Math.round(performance.now() - t0)} ms`);
+  if (!item.meshes.length) return;
+  if (i === 0) warm();
+  const t0 = performance.now(), view = viewFor(item);
+  const t1 = performance.now();
+  linesFor(view.dir, view.hide, view.sec);
+  console.info(`Straight-on lines for "${item.title}": ${Math.round(performance.now() - t1)} ms (left out and section: ${Math.round(t1 - t0)} ms)`);
 }), 1500 + i * 400));
 </script>
 </body>
