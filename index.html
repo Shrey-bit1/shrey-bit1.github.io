@@ -889,7 +889,7 @@ const frame = (now) => {
   if (state !== 'flying' && !dirty) return;
   dirty = false;
   if (state === 'flying') {
-    const t = FLY_MS ? Math.min((now - flight.t0) / FLY_MS, 1) : 1;
+    const t = FLY_MS ? Math.min(Math.max((now - flight.t0) / FLY_MS, 0), 1) : 1;   // the frame's clock can start before a slow click set t0; below 0 the smoothstep flings the camera past the target
     const k = t * t * (3 - 2 * t);
     look.lerpVectors(flight.lookFrom, flight.lookTo, k);
     zoom = flight.zoomFrom * (flight.zoomTo / flight.zoomFrom) ** k;   // geometric, so the zoom feels even
