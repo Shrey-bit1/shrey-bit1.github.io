@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Not found · Shrey Tatamiya</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="16x16 20x20 24x24 32x32 48x48">
+<script>/* Day or night and the paper before anything is drawn: as last chosen, else the sun in Zurich (the same sum as sunAltitude in lib/draw.js). The two colours are bench/materials.json's paper and nightPaper, for a first visit. */try{var r=document.documentElement,c=localStorage.getItem('theme'),d;if(c)d=c==='dark';else{var R=Math.PI/180,n=Date.now()/864e5-10957.5,g=(357.529+.98560028*n)*R,L=(280.459+.98564736*n+1.915*Math.sin(g)+.02*Math.sin(2*g))*R,e=(23.439-3.6e-7*n)*R,ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),de=Math.asin(Math.sin(e)*Math.sin(L)),h=((18.697374558+24.06570982441908*n)*15+8.54)*R-ra;d=Math.asin(Math.sin(47.37*R)*Math.sin(de)+Math.cos(47.37*R)*Math.cos(de)*Math.cos(h))/R<-.83}var p=localStorage.getItem(d?'paper-night':'paper-day')||(d?'#000000':'#ffffff');if(d){document.querySelector('link[rel=icon]').href='/favicon-night.ico';r.dataset.theme='dark'}r.style.setProperty('--paper',p)}catch(x){}</script>
+<script>/* Motion on or off (lib/motion.js): as set with the switch in the foot, else the system's reduced-motion setting. */try{var m=localStorage.getItem('motion');document.documentElement.dataset.motion=m==='on'||m==='off'?m:matchMedia('(prefers-reduced-motion: reduce)').matches?'off':'on'}catch(x){document.documentElement.dataset.motion='on'}</script>
+<style>
+  @font-face { font-family: Jost; src: url(/fonts/jost-latin.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
+  @font-face { font-family: 'Jost fallback'; src: local('Arial'); font-weight: 400; size-adjust: 94.25%; ascent-override: 113.5%; descent-override: 40.3%; line-gap-override: 0%; }
+  @font-face { font-family: 'Jost fallback'; src: local('Arial'); font-weight: 500; size-adjust: 98.1%; ascent-override: 109.1%; descent-override: 38.7%; line-gap-override: 0%; }
+  @font-face { font-family: 'Jost fallback'; src: local('Arial Bold'), local('Arial-BoldMT'); font-weight: 700; size-adjust: 96.85%; ascent-override: 110.5%; descent-override: 39.2%; line-gap-override: 0%; }
+  :root { --paper: #f5f5f4; --ink: #111; --grey: #6f6f6f; --halo: var(--paper); --in: cubic-bezier(.33, 1, .68, 1); --out: cubic-bezier(.55, 0, .75, .6); --in-t: .25s; --out-t: .28s; }   /* 0041: one in and one out curve for the link line, the tint (stepFade reads them) and the label */
+  :root[data-theme=dark] { --paper: #171717; --ink: #ebebeb; --grey: #9a9a9a; --halo: #303030; color-scheme: dark; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); }
+</style>
+<style>
+body { font-family: Jost, 'Jost fallback', sans-serif; display: grid; place-content: center; text-align: left; } h1 { font-weight: 700; font-size: 28px; margin: 0 0 8px; } p { margin: 0; color: var(--grey); } a { color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Not found</h1>
+  <p><a href="/">Shrey Tatamiya</a></p>
+</main>
+</body>
+</html>

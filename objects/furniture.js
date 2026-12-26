@@ -15,8 +15,8 @@
 // go as NURBS; tubes, leaves, the chair shell and the cushions go as meshes (rhino3dm.js
 // cannot sweep or loft).
 import * as THREE from 'three';
-import { as, at, box, span, cylinder, group, tier, hot, lines, poly, circle, ring, curve, V, Y,
-  random, shadowTube, juteWeave, texture } from '../lib/draw.js';
+import { as, at, box, span, cylinder, group, tier, lines, poly, circle, ring, curve, V, Y,
+  random, juteWeave, texture } from '../lib/draw.js';
 import { readObj } from '../lib/models.js';
 import * as shell from './room-shell.js';
 
@@ -71,7 +71,7 @@ function blade(len, width, { fold = 0.15, bend = 0.2, notch = 0, veins = 0, rows
   for (let i = 0; i < rows - 1; i++) segs.push([...at(i, c), ...at(i + 1, c)]);   // midrib, short of the tip
   for (let v = 1; v <= veins; v++) {
     const i = Math.round(v * rows / (veins + 1.6));
-    for (const j of [1, cols - 1]) segs.push(...poly([at(i, c), at(i + 1, (j + c) / 2), at(Math.min(i + 3, rows - 1), j)]));
+    for (const j of [1, cols - 1]) segs.push(...poly([at(i, c), at(i + 1, Math.round((j + c) / 2)), at(Math.min(i + 3, rows - 1), j)]));
   }
   return mesh.add(lines(segs)), mesh;
 }
@@ -840,15 +840,15 @@ export const FURNITURE = {
   },
   pothos: {
     title: 'Hanging money plant (pothos)',
-    note: 'A money plant (golden pothos) in three pots on top of the cabinet, from IMG_8439, 8440 and 8472. Position is the middle of the first pot. The vines move with the pots and follow the cabinet.',
-    params: [...place(1.12, -0.32, 0, 2.1),
+    note: 'A money plant (golden pothos) in three pots on top of the shelf, from IMG_8439, 8440 and 8472. Position is the middle of the first pot. The vines move with the pots and follow the shelf.',
+    params: [...place(1.85, -0.32, 0, 0.73),
       P('potR', 'First pot, radius at the rim', 0.075, 0.03, 0.15, 0.001),
       P('taper', 'Pot foot, as a share of the rim', 0.8, 0.4, 1, 0.01, '%'),
       P('potH', 'First pot, height', 0.11, 0.05, 0.25, 0.005),
       P('pot2', 'Second pot, size as a share of the first', 0.8, 0.4, 1.2, 0.01, '%'),
       P('pot3', 'Third pot, size as a share of the first', 0.7, 0.4, 1.2, 0.01, '%'),
       P('reach', 'How far the vines hang down, as a share', 1, 0.2, 1.5, 0.01, '%'),
-      P('front', 'Vines down the front', 6, 0, 6, 1),
+      P('front', 'Vines down the front', 3, 0, 3, 1),
       P('side', 'Vines down the side', 3, 0, 3, 1),
       P('density', 'Leaves per metre of vine', 30, 8, 60, 1),
       P('leafK', 'Leaf size, as a share', 1, 0.5, 1.6, 0.01, '%'),

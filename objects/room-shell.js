@@ -204,7 +204,7 @@ function windowStay(x, z, y0, yT) {
 // The external venetian blind: 70 mm tilted slats in the reveal outside the frame, in
 // guide rails at both reveals, let down a fraction of the window. Cords are curves.
 function blind(f, p, zc = Infinity) {
-  const { xo, xf0, z0, z1, yF, yT } = f, half = Math.min(0.035, (xf0 - xo) / 2 - 0.002), xc = xf0 - half - 0.01;   // just outside the frame
+  const { xo, xf0, z0, z1, yF, yT } = f, half = Math.min(0.035, Math.max(0.005, (xf0 - xo) / 2 - 0.002)), xc = xf0 - half - 0.01;   // just outside the frame
   const bottom = yT - (yT - yF) * p.blind, za = z0 + 0.024, zbFull = z1 - 0.024, zb = Math.min(zbFull, zc), parts = [];   // 0036: zb is cut at zc
   const tilt = -THREE.MathUtils.degToRad(p.slat ?? 31.5);
   for (let y = yT - 0.03; y > bottom + 0.04; y -= 0.07) parts.push(box(half * 2, 0.002, zb - za, xc, y, (za + zb) / 2, tilt));

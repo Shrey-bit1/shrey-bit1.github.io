@@ -167,7 +167,7 @@ function screenLight(s, screen, w, h, [cx, cy, cz]) {
   // How lit it is, 0-1. The screen goes flat white (emissive) with it.
   const set = (k) => {
     lamp.intensity = k * GLOW * 3;
-    for (const m of slices) m.material.opacity = k * s.haze * Math.min(1.5, GLOW) * m.userData.fade;
+    for (const m of slices) m.material.opacity = k * s.haze * GLOW * m.userData.fade;
     beam.visible = k > 0;
     night.userData.k = k;   // debug read (?debug __fade) only
     screen.material?.emissive?.copy(col).multiplyScalar(k);

@@ -20,6 +20,7 @@ import { as, tier, group, lines, texture, VIEW_DIR } from '../lib/draw.js';
 const on = (layer, o) => (o.userData.layer = layer, o);
 const P = (key, label, value, min, max, step, unit) => ({ key, label, value, min, max, step, unit });
 const rad = THREE.MathUtils.degToRad;
+const LIFT = 0.004;   // m: the lines' lift towards the eye, above the cat's own faces (outline())
 const STRIDE = 0.36, FADE = 0.3;   // metres per walk cycle at real size (the clip's root stays put); crossfade s
 const VERTS = 1858, BONES = 181;   // what the export has (welded: no normals or UVs in the file)
 
@@ -280,6 +281,12 @@ async function build(s) {
   geo.setIndex(kept);
   const twin = tier(1, new THREE.Mesh(geo));
   twin.frustumCulled = false; twin.userData.noEdges = true;
+  // Overnight 2026-12-17: the fill is pushed back in depth while the cat is drawn, more where a face is seen edge on (the
+  // depth slope), which is where the contour runs; faces turned to the eye hardly move, so what is behind them stays hidden.
+  // Its material is shared (the desk chair's fabric), so the offset is set only for this draw and put back after.
+  let po = null;
+  twin.onBeforeRender = (r, s, c, g, m) => { po = [m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits]; m.polygonOffset = true; m.polygonOffsetFactor = 5; m.polygonOffsetUnits = 8; };
+  twin.onAfterRender = (r, s, c, g, m) => { if (po) [m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits] = po; };
   skinned.parent.add(twin); twin.position.copy(skinned.position); twin.quaternion.copy(skinned.quaternion); twin.scale.copy(skinned.scale);
   const d = new Float32Array(pos.count), view = new THREE.Vector3(), inv = new THREE.Matrix4(), v = new THREE.Vector3();
 
@@ -334,14 +341,14 @@ async function build(s) {
   const earRest = EARS.map((l) => l.map((b) => [b.position.clone(), b.quaternion.clone()]));
   scene.updateMatrixWorld(true);
   const headUp = new THREE.Vector3(0, 1, 0).applyQuaternion(HEAD.getWorldQuaternion(new THREE.Quaternion()).invert());   // up, in the head's own space (rest)
-  const UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3(1, 0, 0), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qw = new THREE.Quaternion(), qp = new THREE.Quaternion();
+  const UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3(1, 0, 0), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qw = new THREE.Quaternion(), qp = new THREE.Quaternion(), qi = new THREE.Quaternion();   // qi: scratch for inverses
   const ax = new THREE.Vector3(), lat = new THREE.Vector3();
   let look = null, blink = 0;   // look: the head, neck, ears, spine and tail values for this pose (sits and walks), else null
   // turn bone b by the cat-space rotation q about its own origin (its parent's world turn taken out)
   const turn = (b, q) => {
     scene.getWorldQuaternion(qw); b.parent.getWorldQuaternion(qp);
-    qa.copy(qw).multiply(q).multiply(qw.clone().invert());               // q in world space
-    b.quaternion.premultiply(qp.clone().invert().multiply(qa).multiply(qp));
+    qa.copy(qw).multiply(q).multiply(qi.copy(qw).invert());               // q in world space
+    b.quaternion.premultiply(qi.copy(qp).invert().multiply(qa).multiply(qp));
     b.updateMatrixWorld(true);
   };
   // The mixer writes a bone only when its clip value changes, so the turned bones are put back after skinning
@@ -384,8 +391,8 @@ async function build(s) {
     ['thigh', 'shin', 'foot', 'r_toe', 'L', 45, 70], ['thigh', 'shin', 'foot', 'r_toe', 'R', 21, 46]].map(([a, b, c, d, sd, f0, f1]) => (
     { A: B(`DEF-${a}.${sd}`), K: B(`DEF-${b}.${sd}`), C: B(`DEF-${c}.${sd}`), T: B(`DEF-${d}.${sd}`), f0, f1, lock: null, rel: 0, from: null }));
   const IKB = LEGS.flatMap((l) => [l.A, l.K, l.C]), ikClean = IKB.map(() => new THREE.Quaternion());
-  const pA = new THREE.Vector3(), pK = new THREE.Vector3(), pC = new THREE.Vector3(), pT = new THREE.Vector3(), tgt = new THREE.Vector3(), n3 = new THREE.Vector3(), u3 = new THREE.Vector3(), w3 = new THREE.Vector3(), qc = new THREE.Quaternion();
-  const worldTurn = (b, q) => { b.parent.getWorldQuaternion(qp); b.quaternion.premultiply(qp.clone().invert().multiply(q).multiply(qp)); b.updateMatrixWorld(true); };
+  const pA = new THREE.Vector3(), pK = new THREE.Vector3(), pC = new THREE.Vector3(), pT = new THREE.Vector3(), n3 = new THREE.Vector3(), u3 = new THREE.Vector3(), w3 = new THREE.Vector3(), qc = new THREE.Quaternion();
+  const worldTurn = (b, q) => { b.parent.getWorldQuaternion(qp); b.quaternion.premultiply(qi.copy(qp).invert().multiply(q).multiply(qp)); b.updateMatrixWorld(true); };
   // 0049: the elbow (knee) turns about its own hinge, the lower bone's local x (checked in Blender: the forearm and shin
   // turn about x in every clip), taken from this frame's clip pose. Its angle about the hinge is solved exactly for the
   // reach, keeping the side of the clip's bend (fixed per leg once seen bent), so a straight clip elbow can no longer
@@ -482,6 +489,11 @@ async function build(s) {
       const at = (u) => [0, 1, 2].map((c) => a[c] + (b[c] - a[c]) * u - eyeUp.getComponent(c) * h * 0.8 * u * (1 - u));   // a shallow bow
       for (let k = 0; k < 4; k++) segs.push([...at(k / 4), ...at((k + 1) / 4)]);
     });
+    // Overnight 2026-12-17: the contour runs on the smooth surface, but the low-poly faces bulge in front of it in
+    // places, so the cat's own fill covered half the line or all of it (an uneven weight, the haunch in dashes).
+    // Every line is lifted LIFT towards the eye (dir points from the room to the eye), above its own faces.
+    const s = LIFT / twin.matrixWorld.getMaxScaleOnAxis(), ox = view.x * s, oy = view.y * s, oz = view.z * s;
+    for (const g of segs) for (let k = 0; k < g.length; k += 3) { g[k] += ox; g[k + 1] += oy; g[k + 2] += oz; }
     twin.userData.segs = segs;
   }
   // Linear blend skinning on the CPU, as SkinnedMesh.getVertexPosition does it, in flat arrays (0046b: about
@@ -617,7 +629,7 @@ async function build(s) {
   root.userData.inkFor = (dir) => outline(dir);
   root.userData.movesAway = true;   // its place changes, so lines kept for other views go stale when it stops
   root.userData.go = () => { phase = 'walk'; t0 = null; fresh(); };
-  root.userData.reseed = (seed) => { route0 = makeRoute(seed); root.userData.seq = route0.parts; };   // debug: one visit's plan, for the checks   // debug: walk again from the start of the path
+  root.userData.reseed = (seed) => { route0 = makeRoute(seed); root.userData.seq = route0.parts; };   // debug: one visit's plan, for the checks
   root.userData.seq = route0.parts;   // 0047: the route's parts [name, s], for the check's frame strips
   root.userData.paths = { curves, HOME, route: () => route0 };   // 0048: for the check's top view
   root.userData.unit = 'cat';   // its lines are their own objects, so the page can ink them again while it moves

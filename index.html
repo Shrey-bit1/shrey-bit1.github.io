@@ -6,8 +6,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shrey Tatamiya</title>
 <link rel="icon" href="favicon.ico" sizes="16x16 20x20 24x24 32x32 48x48">
-<script>try{if(localStorage.getItem('theme')==='dark')document.querySelector('link[rel=icon]').href='favicon-night.ico'}catch(e){}</script>
+<meta name="theme-color" content="#ffffff">
+<script>/* Day or night and the paper before anything is drawn: as last chosen, else the sun in Zurich (the same sum as sunAltitude in lib/draw.js). The two colours are bench/materials.json's paper and nightPaper, for a first visit. */try{var r=document.documentElement,c=localStorage.getItem('theme'),d;if(c)d=c==='dark';else{var R=Math.PI/180,n=Date.now()/864e5-10957.5,g=(357.529+.98560028*n)*R,L=(280.459+.98564736*n+1.915*Math.sin(g)+.02*Math.sin(2*g))*R,e=(23.439-3.6e-7*n)*R,ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),de=Math.asin(Math.sin(e)*Math.sin(L)),h=((18.697374558+24.06570982441908*n)*15+8.54)*R-ra;d=Math.asin(Math.sin(47.37*R)*Math.sin(de)+Math.cos(47.37*R)*Math.cos(de)*Math.cos(h))/R<-.83}var p=localStorage.getItem(d?'paper-night':'paper-day')||(d?'#000000':'#ffffff');if(d){document.querySelector('link[rel=icon]').href='favicon-night.ico';r.dataset.theme='dark'}r.style.setProperty('--paper',p);document.querySelector('meta[name=theme-color]').content=p}catch(x){}</script>
+<script>/* Motion on or off (lib/motion.js): as set with the switch in the foot, else the system's reduced-motion setting. */try{var m=localStorage.getItem('motion');document.documentElement.dataset.motion=m==='on'||m==='off'?m:matchMedia('(prefers-reduced-motion: reduce)').matches?'off':'on'}catch(x){document.documentElement.dataset.motion='on'}</script>
 <meta name="description" content="Shrey Tatamiya. Computational design and architecture.">
+<link rel="canonical" href="https://shrey-bit1.github.io/">
+<script type="application/ld+json">{ "@context": "https://schema.org", "@type": "Person", "name": "Shrey Tatamiya", "jobTitle": "Computational design and architecture", "url": "https://shrey-bit1.github.io/" }</script>
 <!-- 0020: the link preview (LinkedIn, messages): preview.png, the room by day with the name. -->
 <meta property="og:title" content="Shrey Tatamiya">
 <meta property="og:description" content="Computational design and architecture">
@@ -21,35 +25,135 @@
 <style>
   /* Jost (SIL Open Font License), close to the Futura of the old portfolio's headings. */
   @font-face { font-family: Jost; src: url(fonts/jost-latin.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
-  :root { --paper: #f5f5f4; --ink: #111; --grey: #8a8a8a; --halo: var(--paper); --in: cubic-bezier(.33, 1, .68, 1); --out: cubic-bezier(.55, 0, .75, .6); --in-t: .25s; --out-t: .28s; }   /* 0041: one in and one out curve for the link line, the tint (stepFade reads them) and the label */
+  /* Arial sized to Jost (measured in Chrome: widths of the page's own words at each weight, ascent 1.07 em, descent 0.38 em),
+     so nothing moves when Jost arrives. */
+  @font-face { font-family: 'Jost fallback'; src: local('Arial'); font-weight: 400; size-adjust: 94.25%; ascent-override: 113.5%; descent-override: 40.3%; line-gap-override: 0%; }
+  @font-face { font-family: 'Jost fallback'; src: local('Arial'); font-weight: 500; size-adjust: 98.1%; ascent-override: 109.1%; descent-override: 38.7%; line-gap-override: 0%; }
+  @font-face { font-family: 'Jost fallback'; src: local('Arial Bold'), local('Arial-BoldMT'); font-weight: 700; size-adjust: 96.85%; ascent-override: 110.5%; descent-override: 39.2%; line-gap-override: 0%; }
+  :root { --paper: #f5f5f4; --ink: #111; --grey: #6f6f6f; --halo: var(--paper); --in: cubic-bezier(.33, 1, .68, 1); --out: cubic-bezier(.55, 0, .75, .6); --in-t: .25s; --out-t: .28s; }   /* 0041: one in and one out curve for the link line, the tint (stepFade reads them) and the label */
   /* 0014: night, light lines on dark grey. The colours match NIGHT in lib/draw.js. */
-  :root[data-theme=dark] { --paper: #171717; --ink: #ebebeb; --grey: #9a9a9a; --halo: #303030; }
+  :root { color-scheme: light; }
+  :root[data-theme=dark] { --paper: #171717; --ink: #ebebeb; --grey: #9a9a9a; --halo: #303030; color-scheme: dark; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); }
+  /* Day and night fade over the same 0.45 s: the paper and the text here, the drawing through #was (themeFade()). */
+  html.fading, html.fading body, html.fading #foot { transition: background-color .45s var(--in), color .45s var(--in), border-color .45s var(--in); }
+  /* The room's canvas covers the picture box only (--bx.. from resize()): every pixel outside it cost a frame for nothing. */
+  #room, #was { position: fixed; left: var(--bx, 0px); top: var(--by, 0px); width: var(--bw, 100vw); height: var(--bh, 100vh); }
+  #was { pointer-events: none; opacity: 1; transition: opacity .45s var(--in); }
+  #was.gone { opacity: 0; }
   body { font: 16px/1.5 Arial, Helvetica, sans-serif; }
-  canvas { display: block; touch-action: manipulation; }
-  a { color: inherit; text-decoration: none; }
+  canvas { display: block; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; }   /* no grey flash on a tap, and a double click on the drawing selects no text */
+  /* The site's own cursor (lib/cursor.js) replaces the system one, only once it has started. */
+  .own-cursor, .own-cursor * { cursor: none !important; }
+  a, button { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
   :focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
-  #menu a:focus-visible, .run:focus-visible { outline: none; }   /* 0034: the dimension line replaces the ring */
+  #menu a:focus-visible, #list a:focus-visible, .run:focus-visible { outline: none; }   /* 0034: the dimension line replaces the ring */
 
   /* 0020: laid out like a spread of the old portfolio (Desk input/Style reference/layout-reference.png):
      running heads top left and right, a rule and the credit at the foot, the title a fifth of the
      way down, the subtitle, then a block of plain lines; the drawing where the picture was. The
      positions are the reference's, as shares of the page. */
-  .run { position: fixed; top: 2.2vh; font: 400 max(12px, .95vh) Jost, sans-serif; }
+  .run { position: fixed; top: 2.2vh; font: 400 max(12px, .95vh) Jost, 'Jost fallback', sans-serif; }
   #name-link { left: 3vw; }
   #theme { right: 3vw; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
   #foot { position: fixed; left: 0; right: 0; bottom: 0; height: 3.4vh; border-top: 1px solid var(--ink); pointer-events: none; }
   /* 0017: swisstopo asks to be credited where its data is shown */
-  #credit { position: absolute; left: 3vw; top: .5vh; font: 400 max(11px, .85vh) Jost, sans-serif; opacity: .7; pointer-events: auto; }
+  #credit { position: absolute; left: 3vw; top: .5vh; font: 400 max(11px, .85vh) Jost, 'Jost fallback', sans-serif; opacity: .7; pointer-events: auto; }
   #credit a { text-decoration: underline; }
+  /* The motion switch (lib/motion.js): plain small text under the drawing's left edge. */
+  /* The dust (lib/motes.js): its own flat canvas over the picture box. */
+  #dust { position: fixed; pointer-events: none; }
+  #motion { position: absolute; left: 58.7vw; top: .5vh; padding: 0; border: 0; background: none; color: inherit; font: 400 max(11px, .85vh) Jost, 'Jost fallback', sans-serif; pointer-events: auto; cursor: pointer; }
+  #folio { position: absolute; right: 3vw; top: .5vh; font: 400 max(11px, .85vh) Jost, 'Jost fallback', sans-serif; font-variant-numeric: tabular-nums; }
+  /* The scale bar (scaleBar()): a round length of the room as drawn now, and the scale on screen. */
+  #scale { position: absolute; right: 6.5vw; top: .5vh; height: 14px; overflow: visible; font: 400 max(11px, .85vh) Jost, 'Jost fallback', sans-serif; color: var(--ink); }
+  #scale rect { stroke: currentColor; stroke-width: 1; vector-effect: non-scaling-stroke; shape-rendering: crispEdges; }
+  #scale text { fill: currentColor; }
 
   /* Where the drawing is fitted (index.html's fit()). Nothing is drawn in it; the canvas is under all of it. */
   #picture { position: fixed; left: 58.7vw; right: 8.8vw; top: 18.3vh; bottom: 18.5vh; pointer-events: none; }
+  /* Loading and start-up: a line being plotted. While the room builds, a pen draws a hairline across the top of the
+     picture box, again and again (#pen). When the first frame is drawn (plotIn()), the line sweeps down as a plotter's
+     carriage and the drawing shows above it (the canvas clipped at --y). html.plotted ends it all. */
+  @property --y { syntax: '<length>'; inherits: true; initial-value: 0px; }
+  html:not(.plotted) #room { clip-path: inset(0 0 calc(100% - var(--y) + var(--by, 0px)) 0); }
+  #pen { position: absolute; left: 0; right: 0; top: 0; height: 1px; overflow: visible; }
+  #pen line { stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; animation: pen 1.2s cubic-bezier(.45, 0, .25, 1) infinite; }
+  #pen circle { fill: var(--ink); animation: nib 1.2s cubic-bezier(.45, 0, .25, 1) infinite; }
+  @keyframes pen { 0% { stroke-dashoffset: 1; opacity: 1; } 70% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+  @keyframes nib { 0% { cx: 0%; opacity: 1; } 70% { cx: 100%; opacity: 1; } 100% { cx: 100%; opacity: 0; } }
+  html.plotting { animation: sweep 1.1s cubic-bezier(.45, 0, .2, 1) forwards; }
+  @keyframes sweep { from { --y: var(--y0); } to { --y: var(--y1); } }
+  html.plotting #pen { position: fixed; top: var(--y); left: var(--x0); width: var(--w); }
+  html.plotting #pen line { animation: none; stroke-dashoffset: 0; }
+  html.plotting #pen circle { display: none; }
+  html.plotted #pen { display: none; }
   #text { position: fixed; left: 9.9vw; width: 42vw; top: 0; bottom: 0; pointer-events: none; }
   #text > * { position: absolute; left: 0; margin: 0; pointer-events: auto; }
-  #title { top: 20.6vh; font: 700 max(24px, 2.6vh) / 1.15 Jost, sans-serif; letter-spacing: .005em; }
-  #sub { top: 36vh; font: 500 max(17px, 1.75vh) / 1.3 Jost, sans-serif; }
+  #title { top: 20.6vh; font: 700 max(24px, 2.6vh) / 1.15 Jost, 'Jost fallback', sans-serif; letter-spacing: .005em; text-wrap: balance; }
+  #sub { top: 36vh; font: 500 max(17px, 1.75vh) / 1.3 Jost, 'Jost fallback', sans-serif; text-wrap: balance; }
   #menu { top: 51vh; display: grid; justify-items: start; font: 400 max(15px, 1.45vh) / 1.7 Arial, Helvetica, sans-serif; }
+  /* A category's projects: a second column beside the menu, as a contents page (title, then the year in grey). It runs
+     on into further columns before it reaches the foot. */
+  #side { top: 51vh; left: 18vw; width: 22vw; font: 400 max(15px, 1.45vh) / 1.7 Arial, Helvetica, sans-serif; }
+  #list { max-height: 40vh; display: grid; grid-auto-flow: column; grid-template-rows: repeat(auto-fill, calc(max(15px, 1.45vh) * 1.7)); column-gap: 3vw; justify-items: start; }
+  /* A category's own lines (content/<category>.html): plain, as the spread's short lines; links underlined. */
+  #intro:empty { display: none; }
+  #intro { margin-bottom: 1.7em; }
+  #intro p { margin: 0 0 .6em; color: var(--grey); }
+  #intro a { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; color: var(--ink); }
+  #list:empty { display: none; }
+  .said { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Without WebGL (lib/still.js): the still drawing (room.png, by day) sits on the paper; at night its tones are turned round. */
+  html.no-gl #picture img { mix-blend-mode: multiply; }
+  :root[data-theme=dark].no-gl #picture img { mix-blend-mode: normal; filter: invert(1) hue-rotate(180deg); }
+  #list .yr { margin-left: .8em; color: var(--grey); font-variant-numeric: tabular-nums; }
+
+  /* A project's sheet (lib/sheet.js): paper over the room, plotted in from the top like the room at the start. The
+     running heads, the lamp and the foot stay above it. The project's own page is free; below are only plain defaults. */
+  @property --sy { syntax: '<percentage>'; inherits: true; initial-value: 100%; }
+  #sheet { position: fixed; inset: 0; z-index: 2; background: var(--paper); color: var(--ink); clip-path: inset(0 0 calc(100% - var(--sy)) 0); }
+  #sheet[hidden] { display: none; }
+  #sheet.opening { animation: sheet-in .75s cubic-bezier(.45, 0, .2, 1) both; }
+  #sheet.closing { animation: sheet-in .55s cubic-bezier(.45, 0, .2, 1) reverse both; }
+  @keyframes sheet-in { from { --sy: 0%; } to { --sy: 100%; } }
+  .sheet-pen { position: absolute; left: 0; top: calc(var(--sy) - 1px); display: none; overflow: visible; }
+  .sheet-pen line { stroke: var(--ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  #sheet.opening .sheet-pen, #sheet.closing .sheet-pen { display: block; }
+  html[data-motion=off] #sheet { animation: none !important; }
+  .sheet-pane { position: absolute; left: calc(9.9vw - 16px); right: calc(8.8vw + 48px); top: 0; bottom: 3.4vh; box-sizing: border-box; padding: 14vh 16px 10vh;   /* 16 px each side, so crop marks are not cut */
+    overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; outline: none; }
+  .sheet-pane::-webkit-scrollbar { display: none; }
+  .sheet-bar { position: absolute; right: calc(8.8vw + 14px); top: 14vh; height: calc(100% - 14vh - 3.4vh - 6vh); width: 40px; overflow: visible; color: var(--ink); }   /* an svg takes no height from top + bottom */
+  html.sheet-open :is(#scale, #credit) { visibility: hidden; }   /* the room's scale and the city's credit belong to the room */
+  .sheet-crumb { font: 400 max(12px, .95vh) Jost, 'Jost fallback', sans-serif; margin-bottom: 4.6vh; }
+  .sheet-crumb a { position: relative; }
+  .sheet-title { margin: 0; font: 700 max(24px, 2.6vh) / 1.15 Jost, 'Jost fallback', sans-serif; letter-spacing: .005em; text-wrap: balance; }
+  .sheet-year { margin: .5em 0 0; font: 500 max(17px, 1.75vh) / 1.3 Jost, 'Jost fallback', sans-serif; color: var(--grey); font-variant-numeric: tabular-nums; }
+  .sheet-year[hidden] { display: none; }
+  .project { margin-top: 9vh; font: 400 max(15px, 1.45vh) / 1.6 Arial, Helvetica, sans-serif; }
+  #sheet.loading .project { min-height: 30vh; }
+  .project :is(h2, h3) { font: 700 max(18px, 1.9vh) / 1.2 Jost, 'Jost fallback', sans-serif; margin: 2.4em 0 .6em; }
+  .project p { max-width: 38em; margin: 0 0 1em; color: var(--grey); }
+  .project a { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+  .project :is(img, video, iframe) { display: block; max-width: 100%; height: auto; }
+  .project figure { position: relative; margin: 6vh 0; }
+  .project figcaption { margin-top: 18px; font: 400 max(12px, .95vh) Jost, 'Jost fallback', sans-serif; color: var(--grey); }
+  /* Crop marks at a figure's corners (WEBSITE.md: images get crop marks); class "bare" leaves them off. */
+  .project figure:not(.bare)::before { content: ""; position: absolute; inset: -12px; pointer-events: none; --c: linear-gradient(var(--ink), var(--ink));
+    background: var(--c) 0 12px / 8px 1px, var(--c) 12px 0 / 1px 8px, var(--c) right 0 top 12px / 8px 1px, var(--c) right 12px top 0 / 1px 8px,
+      var(--c) left 0 bottom 12px / 8px 1px, var(--c) left 12px bottom 0 / 1px 8px, var(--c) right 0 bottom 12px / 8px 1px, var(--c) right 12px bottom 0 / 1px 8px;
+    background-repeat: no-repeat; height: calc(100% + 24px - var(--cap, 0px)); }
+  .project figure:has(figcaption) { --cap: calc(18px + max(12px, .95vh) * 1.5); }
+  .project iframe.live { width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--ink); background: var(--paper); }
+  .project .live-run { display: block; margin: 0 0 10px; padding: 0; border: 0; background: none; color: inherit; font: 500 max(15px, 1.45vh) Jost, 'Jost fallback', sans-serif; text-decoration: underline; text-underline-offset: .25em; cursor: pointer; }
+  .sheet-next { display: flex; justify-content: space-between; gap: 2em; margin-top: 14vh; padding-top: 12px; border-top: 1px solid var(--ink);
+    font: 400 max(15px, 1.45vh) / 1.6 Arial, Helvetica, sans-serif; }
+  .sheet-next:empty { display: none; }
+  .sheet-next a[rel=next] { margin-left: auto; text-align: right; }
+  .sheet-next a[rel=prev]::before { content: "\2190\00a0"; }
+  .sheet-next a[rel=next]::after { content: "\00a0\2192"; }
+  .run, #foot { z-index: 3; }
 
   /* 0034, 0041: a dimension line under the link (hover, focus, tap, current page): a 1 px line with a mark at each end,
      drawn as a mask on ::after. The line grows from the left in --in-t; each end mark draws on when the line reaches it
@@ -58,15 +162,15 @@
   @property --lw { syntax: '<length-percentage>'; inherits: false; initial-value: 0px; }
   @property --lm { syntax: '<length>'; inherits: false; initial-value: 0px; }
   @property --rm { syntax: '<length>'; inherits: false; initial-value: 0px; }
-  #menu a { position: relative; }
-  #menu a::after, .run::after {
+  #menu a, #list a { position: relative; }
+  #menu a::after, #list a::after, .run::after {
     content: ""; position: absolute; left: 0; right: 0; height: 5px; pointer-events: none;
     -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
     background: var(--ink);
     transition: --lw var(--out-t) var(--out) .04s, --rm .08s var(--out) 0s, --lm .08s var(--out) .2s;
   }
   /* Arial rows: the line is .68em under the row's middle (about 5.7 px under the baseline). */
-  #menu a::after {
+  #menu a::after, #list a::after {
     top: calc(50% + .68em - 1.5px);
     -webkit-mask-size: var(--lw) 1px, 4px 5px, 4px 5px; mask-size: var(--lw) 1px, 4px 5px, 4px 5px;
     -webkit-mask-position: 0 50%, left calc(var(--lm) - 4px) top 0, right calc(var(--rm) - 4px) top 0;
@@ -86,13 +190,13 @@
     -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000), linear-gradient(#000, #000);
     mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000), linear-gradient(#000, #000);
   }
-  #menu a:focus-visible::after, #menu a.lit::after, #menu a[aria-current=page]::after, .run:focus-visible::after {
+  #menu a:focus-visible::after, #menu a.lit::after, #menu a[aria-current=page]::after, #list a:focus-visible::after, .run:focus-visible::after {
     --lw: 100%; --lm: 4px; --rm: 4px;
     transition: --lw var(--in-t) var(--in) 0s, --lm .08s var(--in) 0s, --rm .08s var(--in) .2s;
   }
   .run:focus-visible::after { --lm: 5px; --rm: 5px; }
   @media (hover: hover) {
-    #menu a:hover::after, .run:hover::after { --lw: 100%; --lm: 4px; --rm: 4px; transition: --lw var(--in-t) var(--in) 0s, --lm .08s var(--in) 0s, --rm .08s var(--in) .2s; }
+    #menu a:hover::after, #list a:hover::after, .run:hover::after { --lw: 100%; --lm: 4px; --rm: 4px; transition: --lw var(--in-t) var(--in) 0s, --lm .08s var(--in) 0s, --rm .08s var(--in) .2s; }
     .run:hover::after { --lm: 5px; --rm: 5px; }
   }
   /* 0037, 0041: the leader-line label of the hovered object, fixed at the object. In: the line 250 ms --in, the dot at once, the
@@ -100,13 +204,13 @@
   #tag { position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; user-select: none; overflow: visible; --sw: 1; }
   #tag path { fill: none; stroke: var(--ink); stroke-width: var(--sw); stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset var(--out-t) var(--out); }
   #tag circle { fill: var(--ink); stroke: var(--halo); stroke-width: 4; paint-order: stroke; opacity: 0; transition: opacity .22s var(--out) .18s; }
-  #tag text { fill: var(--ink); stroke: var(--halo); stroke-width: 3px; paint-order: stroke; opacity: 0; font: 400 max(12px, .95vh) Jost, sans-serif; transition: opacity var(--out-t) var(--out); }
+  #tag text { fill: var(--ink); stroke: var(--halo); stroke-width: 3px; paint-order: stroke; opacity: 0; font: 400 max(12px, .95vh) Jost, 'Jost fallback', sans-serif; transition: opacity var(--out-t) var(--out); }
   #tag .on path { stroke-dashoffset: 0; transition: stroke-dashoffset var(--in-t) var(--in); }
   #tag .on circle { opacity: 1; transition: opacity .1s var(--in); }
   #tag .on text { opacity: 1; transition: opacity .15s var(--in) .1s; }
   #tag .now * { transition: none !important; }
-  #title, #sub { transition: opacity .3s; }
-  #text.leaving #title, #text.leaving #sub { opacity: 0; }
+  #title, #sub, #side { transition: opacity .3s; }
+  #text.leaving #title, #text.leaving #sub, #text.leaving #side { opacity: 0; }
 
   #tune { position: fixed; top: 56px; left: 16px; display: grid; gap: 6px; padding: 12px; font-size: 13px;
     background: var(--paper); border: 1px solid var(--ink); z-index: 2; }
@@ -125,10 +229,58 @@
     #sub { font-size: 17px; margin-top: 6px; }
     #menu { margin-top: 3vh; font-size: 16px; line-height: 1.7; }
     #credit { left: 16px; }
+    #credit .long, #scale { display: none; }
+    #motion { left: 50%; transform: translateX(-50%); }
     #tag text { font-size: 13px; }
     #foot { height: 28px; }
+    #side { position: static; width: auto; margin-top: 3vh; font-size: 16px; }
+    #list { max-height: none; grid-auto-flow: row; grid-template-rows: none; }
+    .sheet-pane { left: 0; right: 0; padding-top: 72px; bottom: 28px; scrollbar-width: auto; }
+    .sheet-pane::-webkit-scrollbar { display: initial; }
+    .sheet-bar { display: none; }   /* phones: touch scrolling shows its own bar; the ruler would crowd the text */
+    .sheet-crumb { font-size: 13px; margin-bottom: 24px; }
   }
-  @media (prefers-reduced-motion: reduce) { #title, #sub, #menu a::after, .run::after, #tag * { transition: none !important; } }   /* 0041: this also stops the --lw, --lm, --rm transitions */
+  /* Printing: the drawing as an image (beforeprint), the name and the title; no buttons, label, cursor or scale bar. */
+  #print { display: none; }
+  @media print {
+    @page { size: A4 landscape; margin: 12mm; }
+    html, body { height: auto; overflow: visible; background: #fff; color: #000; }
+    canvas, #dust, #theme, #motion, #tag, #tune, #menu, #cursor, #hatch, #pen, #scale, #lamp, #lampglow { display: none !important; }
+    #print { display: block; position: fixed; left: 42%; top: 12%; width: 56%; height: 76%; object-fit: contain; }
+    html.sheet-open :is(#print, #text, #foot, .sheet-bar, .sheet-pen, .sheet-next) { display: none !important; }
+    html.sheet-open #sheet { position: static; clip-path: none; }
+    html.sheet-open .sheet-pane { position: static; overflow: visible; padding: 0; }
+    .run::after, #menu a::after, #list a::after { display: none; }   /* the hover lines are masks, which print as solid bars */
+    html.sheet-open .run { display: none; }   /* a project prints its own head: the category, the title, the year */
+    .project figure { break-inside: avoid; }
+    .project :is(h2, h3) { break-after: avoid; }
+    .project :is(iframe.live, .live-run) { display: none; }   /* a live app cannot be printed */
+    #text, .run, #foot { position: fixed; }
+  }
+  html[data-motion=off] :is(#title, #sub, #side, #menu a::after, #list a::after, .run::after, #tag *) { transition: none !important; }   /* 0041: this also stops the --lw, --lm, --rm transitions */
+  /* The lamp (lib/lamp.js): day and night by its pull chain. The word button stays for keyboards and screen
+     readers (it shows while focused), and on phones, where the margin is too narrow for the lamp. */
+  html.lamp #theme:not(:focus-visible) { clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+  #lamp { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: visible; z-index: 3; color: var(--ink); }
+  #lamp .shade, #lamp .chain, #lamp .hit { pointer-events: auto; cursor: grab; touch-action: none; }
+  #lamp .ink { stroke: currentColor; stroke-width: 1.1; fill: none; stroke-linejoin: round; }
+  #lamp .fill { fill: var(--paper); transition: fill .45s var(--in); }
+  #lamp .rim { stroke-width: 2.2; stroke-linecap: round; }
+  #lamp .cord { stroke: currentColor; stroke-width: 1; }
+  #lamp .hatch { stroke: currentColor; stroke-width: .7; opacity: .55; }
+  #lamp .ball { fill: currentColor; }
+  #lamp .bulb { fill: var(--paper); stroke: currentColor; stroke-width: 1; transition: fill .45s var(--in), stroke .45s var(--in); }
+  #lamp .hit { stroke: transparent; stroke-width: 16; fill: none; stroke-linecap: round; }
+  :root[data-theme=dark] #lamp .bulb { fill: #ffd9a0; stroke: #ffd9a0; }
+  #lampglow { position: fixed; inset: 0; pointer-events: none; z-index: 2; mix-blend-mode: screen; opacity: 0; transition: opacity .6s var(--in);
+    background: radial-gradient(ellipse 30vw 42vh at var(--gx, 95vw) var(--gy, 12vh), rgba(255, 200, 140, .2), rgba(255, 200, 140, .07) 40%, transparent 72%); }
+  :root[data-theme=dark] #lampglow { opacity: 1; }
+  @media (max-width: 799px) { #lamp, #lampglow { display: none; } html.lamp #theme:not(:focus-visible) { clip-path: none; width: auto; height: auto; overflow: visible; } }
+  /* Close up (lib/edge.js): the drawing's last few centimetres at the box dissolve into a halftone instead of a hard crop. */
+  html.edge #room, html.edge #was { -webkit-mask-image: var(--edge-img); mask-image: var(--edge-img); -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+    -webkit-mask-size: var(--edge-w) var(--edge-h); mask-size: var(--edge-w) var(--edge-h); -webkit-mask-position: var(--edge-x) var(--edge-y); mask-position: var(--edge-x) var(--edge-y); }
+  html.edge-moving #room, html.edge-moving #was { transition: -webkit-mask-size var(--edge-ms) cubic-bezier(.45, 0, .55, 1), -webkit-mask-position var(--edge-ms) cubic-bezier(.45, 0, .55, 1),
+    mask-size var(--edge-ms) cubic-bezier(.45, 0, .55, 1), mask-position var(--edge-ms) cubic-bezier(.45, 0, .55, 1); }
 </style>
 <script type="importmap">
   { "imports": {
@@ -136,18 +288,40 @@
     "three/addons/": "./lib/three/addons/"
   } }
 </script>
+<!-- Start every module of the room at once, not one import after another. -->
+<link rel="modulepreload" href="./lib/three/three.module.min.js">
+<link rel="modulepreload" href="./lib/draw.js">
+<link rel="modulepreload" href="./lib/models.js">
+<link rel="modulepreload" href="./objects/index.js">
+<link rel="modulepreload" href="./objects/room-shell.js">
+<link rel="modulepreload" href="./objects/furniture.js">
+<link rel="modulepreload" href="./objects/desk-things.js">
+<link rel="modulepreload" href="./objects/cat.js">
+<link rel="modulepreload" href="./lib/lamp.js">
+<link rel="modulepreload" href="./lib/edge.js">
+<link rel="modulepreload" href="./lib/motes.js">
+<link rel="modulepreload" href="./lib/motion.js">
+<link rel="modulepreload" href="./lib/content.js">
+<link rel="modulepreload" href="./lib/sheet.js">
+<link rel="modulepreload" href="./lib/media.js">
+<link rel="modulepreload" href="./lib/ruler.js">
 </head>
 <body>
 <a id="name-link" class="run" href="#/">Shrey Tatamiya</a>
 <button id="theme" class="run" type="button" title="Day or night">Night</button>
-<div id="picture"></div>
+<div id="picture"><svg id="pen" aria-hidden="true" width="100%" height="1"><line x1="0" y1="0.5" x2="100%" y2="0.5" pathLength="1"/><circle cx="0" cy="0.5" r="1.5"/></svg></div>
+<script>setTimeout(function () { document.documentElement.classList.add('plotted'); }, 15000);   // never hide the room for good if something fails</script>
 <svg id="tag" aria-hidden="true"></svg>
+<img id="print" alt="">
 <main id="text">
   <h1 id="title">Shrey Tatamiya</h1>
   <p id="sub">Computational design and architecture</p>
-  <nav id="menu" aria-label="Work"></nav>
+  <div id="side"><div id="intro"></div><nav id="list" aria-label="Projects"></nav></div>
+  <nav id="menu" aria-label="Work"><noscript>Websites and apps<br>Fabrication<br>Architecture<br>Furniture and making<br>About and contact</noscript></nav>
 </main>
-<div id="foot"><small id="credit" hidden></small></div>
+<p id="said" class="said" aria-live="polite"></p>
+<script>/* Screen readers hear the new page's name: the address changes without a page load. */new MutationObserver(function () { document.getElementById('said').textContent = document.title.split(' \u00b7 ')[0]; }).observe(document.querySelector('title'), { childList: true });</script>
+<div id="foot"><small id="credit" hidden></small><button id="motion" type="button" aria-pressed="true">Motion on</button><small id="folio" aria-hidden="true">1</small><svg id="scale" aria-hidden="true"></svg></div>
 <form id="tune" hidden onsubmit="return false"><b>Window view</b></form>
 
 <script type="module">
@@ -160,14 +334,30 @@ import { PAPER, VIEW_DIR, group, makeInk, makeLights, fitSun, applyTheme, themeB
 THEME.hoverGlow = true;   // 0014: at night the screens light up while hovered
 import { saved, make } from './objects/index.js';
 import * as shell from './objects/room-shell.js';
+import { initSelection } from './lib/selection.js';
+initSelection();   // selected text is hatched, not blue
+import { initLamp } from './lib/lamp.js';
+import { initEdge } from './lib/edge.js';
+import { addMotes } from './lib/motes.js';
+import { initCursor } from './lib/cursor.js';
+import { still, motionButton } from './lib/motion.js';
+import { loadProjects, projectsIn, loadProject, loadIntro, fixUrls } from './lib/content.js';
+import { initSheet } from './lib/sheet.js';
+import { PUBLIC } from './lib/models.js';
+initCursor();
+const info = PUBLIC ? () => {} : (...a) => console.info(...a);   // timings for me, not printed on the public site
 
-const FLY_MS = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1400;
+const FLY_MS = 1400, flyMs = () => (still() ? 0 : FLY_MS);   // motion off: the camera cuts straight to the object
 const VIEW_HEIGHT = 3.95;   // metres of the scene that fit the window height at zoom 1
 // 0020: at home the whole room is fitted into the picture box (homeView()); narrow screens crop
 // to the desk, round this point.
 const HOME_PHONE = { target: [0.42, 1.08, -0.1] };
 
 // The room shell's settings, as saved on the bench (or its defaults), and what follows from them.
+// Start every object's settings file at once; saved() keeps each promise, so the awaits below reuse them.
+for (const id of ['room-shell', 'desk', 'speaker', 'monitor', 'laptop', 'shelf', 'print-wide', 'print-15', 'pothos', 'tackboard',
+  'workshop-table', 'rug', 'desk-chair', 'dracaena', 'desk-plant', 'sill-plant', 'desk-mat', 'keyboard', 'mouse', 'laptop-stand',
+  'remote', 'earbuds', 'book', 'power-bank', 'sill-things', 'cat']) saved(id).catch(() => {});
 const SHELL = (await saved('room-shell')).settings;
 
 // 0008: the furniture and plants (chairs, shelf, rug, the four plants) are bench objects,
@@ -286,7 +476,16 @@ const SCENERY = [
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(PAPER);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 80);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const WALK_LAYER = 1;   // what walks about (the cat) is on its own layer: see the backdrop below
+camera.layers.enableAll();
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+catch (e) {   // no WebGL here (an old or locked-down computer): the still drawing, with the menu, the lists and the projects
+  const { startStill } = await import('./lib/still.js');
+  motionButton(document.getElementById('motion'), () => {});   // the foot switch works in the still drawing too
+  startStill(ITEMS.map(({ title, slug, sub }) => ({ title, slug, sub })));
+  throw new Error('No WebGL: the still drawing is shown instead');
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;   // crisp edges, as in the references
@@ -296,6 +495,7 @@ fitSun(sun, shell.bounds(SHELL));
 scene.add(shell.sunBlockers(SHELL));
 document.body.prepend(renderer.domElement);
 const canvas = renderer.domElement;
+canvas.id = 'room';
 // 0019: drawn only when something changed (a flight, a hover, day or night, a resize), not 60
 // times a second for a still picture.
 let dirty = true;
@@ -314,16 +514,22 @@ const unitRoots = new Map();
 let shellRoot = null;
 const sill = [];   // 0045: the sill plant and the sill things, part of the window's click
 const t0 = performance.now();
-for (const build of SCENERY) {
+// Every build starts at once (their downloads overlap); the results are taken in the list's order, so nothing else changes.
+const settle = (p) => p.then((object) => ({ object }), (error) => ({ error }));
+const sceneryBuilt = SCENERY.map((build) => settle(Promise.resolve().then(build)));
+const itemsBuilt = ITEMS.map((item) => (item.adopt ? null : settle(Promise.resolve().then(item.build))));
+for (const [i, build] of SCENERY.entries()) {
   try {
-    const object = await build();
+    const done = await sceneryBuilt[i];
+    if (done.error) throw done.error;
+    const object = done.object;
     if (HIDEABLE.has(build.name)) { object.userData.unit = build.name; unitRoots.set(build.name, object); }
     if (build.name === 'roomShell') shellRoot = object;
     if (build.name === 'sill-plant' || build.name === 'sill-things') sill.push(object);
     const meshes = ink.lineify(object);
     scene.add(object);
     roots.push(object);
-    object.traverse((o) => { if (o.userData.idle) idles.push({ f: o.userData.idle, root: o }); });   // 0042
+    object.traverse((o) => { if (o.userData.idle) { idles.push({ f: o.userData.idle, root: o }); o.traverse((m) => m.layers.set(WALK_LAYER)); } });   // 0042
     pickable.push(...meshes.filter((m) => !m.userData.seeThrough));   // 0009: what lets clicks through (userData.seeThrough)
   } catch (error) { console.error(`Scenery "${build.name}" failed:`, error); }
 }
@@ -338,7 +544,9 @@ for (const item of ITEMS) {
       item.meshes = parts; item.nudges = nudges;
       continue;
     }
-    const object = item.root = await item.build();
+    const done = await itemsBuilt[ITEMS.indexOf(item)];
+    if (done.error) throw done.error;
+    const object = item.root = done.object;
     item.close = (await saved(item.camFrom)).settings.close ?? 0.6;
     // 0045: a part that moves on hover (userData.nudge) gets its own lines, so it alone is inked again while it moves.
     object.traverse((o) => { if (o.userData.nudge) { o.userData.unit = `nudge-${item.slug}-${item.nudges.length}`; item.nudges.push({ part: o, ink: o, a: 0 }); } });
@@ -350,8 +558,10 @@ for (const item of ITEMS) {
   } catch (error) { console.error(`"${item.title}" failed:`, error); }
 }
 const isoLines = ink.drawLines();
+// Lights and shadow cameras see the walker's layer too (three.js filters lights by layer), now that the room is built.
+scene.traverse((o) => { if (o.isLight) { o.layers.enableAll(); o.shadow?.camera.layers.enableAll(); } });
 scene.add(isoLines);
-console.info(`Room built and inked: ${Math.round(performance.now() - t0)} ms`);
+info(`Room built and inked: ${Math.round(performance.now() - t0)} ms`);
 // 0036: the units. `a` is how much of it shows (1 whole, 0 left out); `lines` its iso lines.
 const meshesOf = (root) => { const m = []; root.traverse((o) => o.isMesh && m.push(o)); return m; };
 const units = new Map([...unitRoots].map(([name, root]) => [name, { name, root, meshes: meshesOf(root), a: 1 }]));
@@ -363,16 +573,48 @@ for (const u of units.values()) {
 }
 renderer.shadowMap.needsUpdate = true;
 applyTheme(scene, sun);   // 0014: day or night, as last chosen
+// Day and night: the drawing as it was is laid over the canvas as an image (copied right after a frame is drawn, before the
+// canvas is cleared), then fades out once the new colours are in. Skipped with reduced motion.
+function themeFade() {
+  if (still()) return;
+  dirty = true; if (state !== 'flying') frame(performance.now());   // a flight keeps its own clock: the canvas holds its last frame
+  const img = document.getElementById('was') ?? Object.assign(document.createElement('img'), { id: 'was', alt: '' });
+  img.classList.remove('gone');
+  img.src = canvas.toDataURL();
+  canvas.after(img);
+  document.documentElement.classList.add('fading');
+  clearTimeout(themeFade.t);
+  const end = () => { clearTimeout(themeFade.t); img.remove(); document.documentElement.classList.remove('fading'); };
+  img.addEventListener('transitionend', end, { once: true });
+  // The fade starts once the new colours have been drawn (two frames), and is cleaned up when it ends (or 1.5 s later at most).
+  cancelAnimationFrame(themeFade.raf);   // a second switch during the fade: its own fade, not the last one's
+  themeFade.raf = requestAnimationFrame(() => { themeFade.raf = requestAnimationFrame(() => { img.classList.add('gone'); themeFade.t = setTimeout(end, 1500); }); });
+}
+document.getElementById('theme').addEventListener('click', themeFade, { capture: true });   // before themeButton's own click switches the colours
 themeButton(document.getElementById('theme'), scene, sun, () => {
   renderer.shadowMap.needsUpdate = true;   // the screen's light and its shadows come and go with night
   [...fades.keys()].forEach((i) => tint(i, i === hovered ? i.color : null));   // 0028: no fade runs into the instant day or night recolour (tint ends it)
   if (hovered) tint(hovered, hovered.color);
+  motes.theme();
   redraw();
 });
+initLamp(document.getElementById('theme'));
+motionButton(document.getElementById('motion'), () => { redraw(); sheet.motion(); });   // motion off: the idle parts go back to rest and the dust settles on the next frames; on: they start again   // the lamp's chain clicks the (hidden) button above
+// Dust in the light (lib/motes.js): at home only, with motion allowed. At night it drifts in the screens' light.
+const glowBox = new THREE.Box3();
+let glowMid = null;
+const motes = addMotes(scene, camera, () => rect(), SHELL, (v) => {
+  if (!glowMid) { const apps = ITEMS.find((i) => i.slug === 'apps'); if (!apps?.meshes?.length) return false; glowMid = glowBox.setFromObject(apps.root).getCenter(new THREE.Vector3()); }
+  v.copy(glowMid);
+  return true;
+});
+motes.resize(renderer.getPixelRatio());
+if (/[?&]debug\b/.test(location.search)) window.__motes = () => { const a = motes.a, p = motes.pos, v = new THREE.Vector3(), lit = []; for (let i = 0; i < a.length; i++) if (a[i] > 0.05 && !motes.hid[i]) { v.fromArray(p, i * 3).project(camera); lit.push([Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight), +a[i].toFixed(2)]); } return { n: a.length, lit: lit.length, sample: lit.slice(0, 8) }; };   // debug only
 
 // Hover
 let hovered = null;
 const litMeshes = (item) => { const hots = item.meshes.filter((m) => m.userData.hot); return hots.length ? hots : item.meshes; };
+const flightQ = new THREE.Quaternion();   // scratch, for the flight's turn each frame
 function tint(item, color, keep = false) {   // keep: opened at night, a screen's colour goes back to its tone and its light stays (0015)
   redraw();
   fades.delete(item);   // 0028: an instant tint ends any fade on it, on the exact colour
@@ -389,13 +631,13 @@ function tint(item, color, keep = false) {   // keep: opened at night, a screen'
 // the board lifts at its foot, the cutter slides along the rule, the sill plant leans). It follows the tint's eased a,
 // and the moving part's lines are inked again. Only at home; anywhere else the part is at rest.
 function nudge(item, a) {
-  if (state !== 'home' || REDUCED) a = 0;
+  if (state !== 'home' || still()) a = 0;
   for (const n of item.nudges ?? []) {
     if (n.a === a) continue;
     n.a = a;
     n.part.userData.nudge(a);
     reink(n.ink);
-    if (a === 0 || a === 1) renderer.shadowMap.needsUpdate = true;
+    if (a === 0 || a === 1) newShadows();
     dirty = true;
   }
 }
@@ -441,10 +683,12 @@ function setHover(item) {
   item ? tagShow(item) : tagHide();   // 0037
   lightLink(item);   // 0020
   canvas.style.cursor = item ? 'pointer' : '';
+  canvas.dataset.cursor = item ? 'pick' : '';   // lib/cursor.js: the pick mark over a clickable object
 }
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function rayHit(x, y) {   // 0037: the hit itself (mesh and point), pickAt's item
-  ndc.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2);
+  const b = rect();
+  ndc.set((x - b.left) / b.width * 2 - 1, 1 - (y - b.top) / b.height * 2);   // the canvas is the box
   ray.setFromCamera(ndc, camera);
   // First hit only, so an object behind another one does not react.
   // 0036: what an opened view has left out does not catch the ray.
@@ -457,7 +701,7 @@ const pickAt = (x, y) => rayHit(x, y)?.object.userData.item ?? null;
 // leader goes out from A at 45 degrees (15.6 px each way, 22 px long) in the item's own direction DIR, then a level shoulder
 // away from A with the text over it. It flips in x (the whole leader leans toward the text) only if the text would leave
 // #picture by 12 px. Nothing follows the cursor, and nothing runs while idle.
-const tagBox = document.getElementById('tag'), TAGNS = 'http://www.w3.org/2000/svg', REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tagBox = document.getElementById('tag'), TAGNS = 'http://www.w3.org/2000/svg';
 const DIR = { models: { x: 1, y: 1 }, apps: { x: -1, y: -1 }, architecture: { x: -1, y: -1 }, making: { x: 1, y: 1 }, about: { x: -1, y: 1 } };   // 0045: down-right off the shelf and the table, up-left onto the corner wall and (from the top rail) onto the bare wall over the monitor, down-left from the glass
 const tags = new Map(ITEMS.map((item) => {
   const mk = (n, a = {}) => { const e = document.createElementNS(TAGNS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
@@ -469,7 +713,7 @@ const tags = new Map(ITEMS.map((item) => {
 }));
 let tagNow = null;
 const tagPx = new THREE.Vector3(), tagM = new THREE.Box3();
-const toPx = (v) => { tagPx.copy(v).project(camera); return { x: (tagPx.x + 1) / 2 * innerWidth, y: (1 - tagPx.y) / 2 * innerHeight }; };
+const toPx = (v) => { tagPx.copy(v).project(camera); const b = rect(); return { x: b.left + (tagPx.x + 1) / 2 * b.width, y: b.top + (1 - tagPx.y) / 2 * b.height }; };
 function tagAnchor(t) {
   camera.updateMatrixWorld();
   let mesh, big = -1;   // the hot mesh with the largest box on screen
@@ -479,6 +723,7 @@ function tagAnchor(t) {
     const a = toPx(tagM.min), b = toPx(tagM.max), s = Math.abs(a.x - b.x) * Math.abs(a.y - b.y);
     if (s > big) { big = s; mesh = m; }
   }
+  if (!mesh) return;   // an item whose build failed has no meshes
   tagM.setFromObject(mesh);
   const c = toPx(tagM.getCenter(new THREE.Vector3()));
   if (pickAt(c.x, c.y) === t.item) return c;
@@ -541,7 +786,7 @@ function clickBoxes() {   // each clickable mesh's box on screen [x0, y0, x1, y1
     const r = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = 0; i < 8; i++) {
       cv.set(i & 1 ? bx.max.x : bx.min.x, i & 2 ? bx.max.y : bx.min.y, i & 4 ? bx.max.z : bx.min.z).project(camera);
-      const x = (cv.x + 1) / 2 * innerWidth, y = (1 - cv.y) / 2 * innerHeight;
+      const b = rect(), x = b.left + (cv.x + 1) / 2 * b.width, y = b.top + (1 - cv.y) / 2 * b.height;
       r[0] = Math.min(r[0], x); r[1] = Math.min(r[1], y); r[2] = Math.max(r[2], x); r[3] = Math.max(r[3], y);
     }
     return r;
@@ -582,7 +827,9 @@ let current = null;
 const STUDY = new URLSearchParams(location.search);
 // The box the drawing is fitted into, in CSS pixels. The checking views (?view=window, ?tune) use the whole window.
 const study = () => STUDY.get('view') === 'window' || STUDY.has('tune');
-const rect = () => (study() ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : document.getElementById('picture').getBoundingClientRect());
+// Kept until the window is resized (resize() clears it): frame() asks for it on every frame.
+let rectNow = null;
+const rect = () => (rectNow ??= study() ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : document.getElementById('picture').getBoundingClientRect());
 // The zoom at which `across` x `up` metres of the drawing fill `share` of the box.
 const zoomToFit = (across, up, share = 1) => { const r = rect(); return share * VIEW_HEIGHT / innerHeight * Math.min(r.width / across, r.height / up); };
 // Centre and size of a box as seen along d, in the camera's own across and up.
@@ -632,20 +879,63 @@ function dirFor(item) {
 // so a straight-on view needs its own. Worked out once per direction and kept (hidden).
 // 0036: without the units the view leaves out (`hide`), and with the window section if it has one.
 const lineSets = new Map(), NONE = new Set();
+// The kept straight-on lines leave out whatever walks about (the cat): it is somewhere else after each walk, and
+// the sets were thrown away and made again, 200 ms and a 3.5 MB upload in the middle of the next flight. Its own
+// lines for a view are made when the view opens (walkerLinesFor, about 1 ms).
 function linesFor(d, hide = NONE, sec = null) {
   const key = [...d.toArray().map((v) => v.toFixed(3)), [...hide].sort().join('+'), sec?.key].join();
   if (!lineSets.has(key)) {
-    const ink2 = makeInk(d), inkFor = (v) => roots.forEach((r) => r.traverse((o) => o.userData.inkFor?.(v)));   // 0044: the cat's contour depends on the view
-    inkFor(d);
-    for (const r of roots) ink2.lineify(r, null, false, true, hide);
+    const ink2 = makeInk(d), skip = new Set([...hide, ...idles.map((i) => i.root.userData.unit)]);
+    for (const r of roots) ink2.lineify(r, null, false, true, skip);
     if (sec) ink2.lineify(sec.root, null, false, true);
-    inkFor(VIEW_DIR);
     const g = ink2.drawLines();
     g.visible = false;
     scene.add(g);
     lineSets.set(key, g);
   }
   return lineSets.get(key);
+}
+let walkLines = null;
+function walkerLinesFor(d, hide = NONE) {
+  dropWalkLines();
+  const ink3 = makeInk(d);
+  for (const { root } of idles) {
+    if (hide.has(root.userData.unit)) continue;
+    root.userData.inkFor?.(d);   // 0044: the cat's contour depends on the view
+    ink3.lineify(root, null, false, true);
+    root.userData.inkFor?.(VIEW_DIR);
+  }
+  walkLines = ink3.drawLines();
+  walkLines.visible = false;
+  scene.add(walkLines);
+  return walkLines;
+}
+function dropWalkLines() {
+  if (!walkLines) return;
+  scene.remove(walkLines);
+  walkLines.children.forEach((l) => { l.geometry.dispose(); l.material.dispose(); });
+  walkLines = null;
+}
+// A set's lines go to the graphics card while the page is idle (once drawn into a tiny target), not in a flight.
+// The whole close-up is drawn too, from its own camera: the graphics driver finishes its shaders on the first real draw
+// (Direct3D on Windows does), which otherwise costs the first flight a few frames of 100-200 ms.
+const uploadRT = new THREE.WebGLRenderTarget(4, 4, { colorSpace: THREE.SRGBColorSpace }), warmCam = camera.clone();
+uploadRT.texture.internalFormat = 'RGBA8'; uploadRT.isXRRenderTarget = true;   // the screen's shader variants (output encoded as on screen), see the backdrop
+function upload(g, view) {
+  const was = g.visible, iso = isoLines.visible;
+  g.visible = true; isoLines.visible = false;
+  // and the view's shadows, with what it leaves out gone: the first shadow pass of a kind cost 250 ms in a flight
+  const gone = view ? [...view.hide].map((n) => units.get(n)).filter((u) => u && u.a > 0) : [];
+  gone.forEach((u) => setUnit(u, 0));
+  if (gone.length) renderer.shadowMap.needsUpdate = true;
+  warmCam.copy(camera);
+  if (view) { warmCam.position.copy(view.target).addScaledVector(view.dir, CAM); warmCam.lookAt(view.target); warmCam.zoom = view.zoom; warmCam.updateProjectionMatrix(); }
+  renderer.setRenderTarget(uploadRT);
+  renderer.render(view ? scene : g, warmCam);
+  renderer.setRenderTarget(null);
+  g.visible = was; isoLines.visible = iso;
+  gone.forEach((u) => setUnit(u, 1));
+  if (gone.length) { renderer.shadowMap.needsUpdate = true; redraw(); }   // home's own shadows again
 }
 const sections = new Map();   // 0036: the window sections, one per cut, see sectionFor()
 const showLines = (g) => { isoLines.visible = g === isoLines; for (const s of lineSets.values()) s.visible = s === g; for (const s of sections.values()) s.lines.visible = s.on && g === isoLines; redraw(); };
@@ -678,9 +968,9 @@ function ensureHides() {
       zc = Math.min(Math.max(Math.min(...zs) - 0.03, f.z0 + 0.2), f.zEnd, f.z0 - 0.05);
     }
     hides.set(item, { hide, zc });
-    console.info(`Left out in "${item.title}": ${[...hide].join(', ') || 'nothing'}${zc === null ? '' : `; window cut at z = ${zc.toFixed(3)}`}`);
+    info(`Left out in "${item.title}": ${[...hide].join(', ') || 'nothing'}${zc === null ? '' : `; window cut at z = ${zc.toFixed(3)}`}`);
   }
-  console.info(`Left-out sets: ${Math.round(performance.now() - t0)} ms`);
+  info(`Left-out sets: ${Math.round(performance.now() - t0)} ms`);
 }
 // The window unit cut at z = zc, built once per cut: its own fills, section lines and cut faces
 // (room-shell.js windowSection). Kept hidden until a flight shows it.
@@ -695,7 +985,7 @@ function sectionFor(zc) {
     root.visible = lines.visible = false;
     scene.add(root, lines);
     sections.set(key, { key, root, lines, on: false });
-    console.info(`Window section at z = ${key}: ${Math.round(performance.now() - t0)} ms`);
+    info(`Window section at z = ${key}: ${Math.round(performance.now() - t0)} ms`);
   }
   return sections.get(key);
 }
@@ -716,6 +1006,9 @@ function viewFor(item) {
 // hidden, and its shadow leaves the shadow map on the frame `a` crosses a half, once each way.
 // The window unit at 0 keeps only its shadow (SHADOW_ONLY), so no sun pours in. Its fills lie
 // just behind the section while they fade (polygon offset), so the two do not fight.
+// A shadow pass (the sun's 4096 px map) takes a frame or more: during a flight it waits for the arrival.
+let shadowsAtEnd = false;
+const newShadows = () => { if (state === 'flying') shadowsAtEnd = true; else renderer.shadowMap.needsUpdate = true; };
 function setUnit(u, a, pre = false) {
   const was = u.a;
   if (a === was && !pre) return;
@@ -737,7 +1030,7 @@ function setUnit(u, a, pre = false) {
     u.root.visible = a > 0;
     if ((was >= 0.5) !== (a >= 0.5)) {
       for (const m of u.meshes) m.castShadow = a >= 0.5 && !m.userData.noShadow;
-      renderer.shadowMap.needsUpdate = true;
+      newShadows();
     }
   }
 }
@@ -756,6 +1049,26 @@ function aim() {
   camera.zoom = zoom;
   camera.near = near;
   applyOffset();   // also brings the projection up to date with zoom and near
+  scaleBar();
+}
+// The scale bar in the foot. The camera shows VIEW_HEIGHT / zoom metres over the window's height, so one metre is
+// innerHeight * zoom / VIEW_HEIGHT CSS pixels. The bar is the longest round length up to 120 px, in four parts filled
+// and empty in turn; the scale counts a CSS pixel as 0.2646 mm (96 per inch) and is rounded to two figures.
+const scaleSvg = document.getElementById('scale'), ROUND = [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5];
+let scaleKey = '';
+function scaleBar() {
+  const pxPerM = innerHeight * zoom / VIEW_HEIGHT;
+  const m = ROUND.filter((v) => v * pxPerM <= 120).pop() ?? ROUND[0];
+  const w = Math.round(m * pxPerM), n = 1000 / (pxPerM * 0.2646), p = 10 ** Math.floor(Math.log10(n) - 1);
+  const label = m < 1 ? `${Math.round(m * 100)} cm` : `${m} m`, ratio = `1:${Math.round(n / p) * p}`;
+  const key = `${w} ${label} ${ratio}`;
+  if (key === scaleKey) return;
+  scaleKey = key;
+  const q = w / 4;
+  scaleSvg.setAttribute('width', w + 80);
+  scaleSvg.setAttribute('viewBox', `-0.5 -0.5 ${w + 80} 14`);
+  scaleSvg.innerHTML = [0, 1, 2, 3].map((i) => `<rect x="${i * q}" y="0" width="${q}" height="3" fill="${i % 2 ? 'none' : 'currentColor'}"/>`).join('')
+    + `<text x="0" y="13">0</text><text x="${w}" y="13" text-anchor="middle">${label}</text><text x="${w + 80}" y="13" text-anchor="end">${ratio}</text>`;
 }
 function fly(view, done) {
   state = 'flying';
@@ -784,8 +1097,57 @@ function showText(t, item) {
   titleEl.textContent = t.title;
   subEl.textContent = t.sub;
   document.title = item ? `${item.title} · Shrey Tatamiya` : 'Shrey Tatamiya';
+  document.getElementById('folio').textContent = item ? ITEMS.indexOf(item) + 2 : 1;   // the page number, as on the old spreads
   links.forEach((a, i) => (ITEMS[i] === item ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  fillList(item);
+  fillIntro(item);
   textBox.classList.remove('leaving');
+}
+// ---- Projects (content/projects.json, one folder each in content/; see ADDING-PROJECTS.md) -------------------------
+// A category lists its projects beside the menu; #/<category>/<project> opens the project on the sheet.
+let projects = null;   // null until content/projects.json is read
+const listEl = document.getElementById('list'), pages = new Map(), sheet = initSheet({ still });
+const introEl = document.getElementById('intro');
+function fillIntro(item) {
+  introEl.textContent = '';
+  if (!item) return;
+  loadIntro(item.slug).then((html) => {
+    if (!html || current !== item) return;
+    const doc = new DOMParser().parseFromString(html, 'text/html');   // inert until placed
+    fixUrls(doc.body, 'content/');
+    introEl.replaceChildren(...doc.body.childNodes);
+  });
+}
+function fillList(item) {
+  listEl.textContent = '';
+  if (!item || !projects) return;
+  for (const p of projectsIn(projects, item.slug)) {
+    const row = document.createElement('span');
+    const a = Object.assign(document.createElement('a'), { href: `#/${item.slug}/${p.slug}`, textContent: p.title });
+    row.append(a);
+    if (p.year) row.append(Object.assign(document.createElement('span'), { className: 'yr', textContent: p.year }));
+    listEl.append(row);
+  }
+}
+let sheetSlug = null;
+function syncSheet(item, project) {
+  if (!project) { sheetSlug = null; sheet.close(); return; }
+  const list = projectsIn(projects, item.slug), i = list.indexOf(project);
+  document.title = `${project.title} · Shrey Tatamiya`;   // again after a flight's end, which sets the category's
+  document.getElementById('folio').textContent = `${ITEMS.indexOf(item) + 2}.${i + 1}`;
+  if (sheetSlug === project.slug) return;   // already shown: route() runs again at a flight's end
+  const known = pages.get(project.slug);
+  sheet.open({ project, category: { slug: item.slug, title: item.title }, prev: list[i - 1] ?? null, next: list[i + 1] ?? null, html: known ?? null });
+  sheetSlug = project.slug;
+  if (known != null) return;
+  const slug = project.slug;
+  loadProject(slug).then((t) => { pages.set(slug, t); if (sheetSlug === slug) sheet.fill(t); },
+    () => { if (sheetSlug === slug) sheet.fill('error'); });
+}
+// Back from a project: the page title and number of the category, as showText gives them.
+function titleFor(item) {
+  document.title = item ? `${item.title} · Shrey Tatamiya` : 'Shrey Tatamiya';
+  document.getElementById('folio').textContent = item ? ITEMS.indexOf(item) + 2 : 1;
 }
 function open(item) {
   if (!item.meshes.length) return;   // it failed to build
@@ -799,9 +1161,11 @@ function open(item) {
   current.flown = viewFor(item);
   state = 'flying';   // 0045: from here on its hover movement is at rest (nudge), so its straight-on lines match
   nudge(item, 0);
-  const lines = linesFor(current.flown.dir, current.flown.hide, current.flown.sec);
+  const lines = linesFor(current.flown.dir, current.flown.hide, current.flown.sec), walk = walkerLinesFor(current.flown.dir, current.flown.hide);
+  edge.to(true);
   fly(current.flown, () => {
     showLines(lines);   // 0014: the straight-on lines, now that it faces it
+    walk.visible = true;
     // 0015: the hover colour was the cue to click; once there, the object is drawn as it is, so
     // its lines show (at night the light lines vanished on the dark print's orange). The
     // screens' night light stays on.
@@ -811,20 +1175,35 @@ function open(item) {
     route();   // the address may have changed during the flight
   });
   tagKill();   // 0037: setHover(item) above drew its label
-  console.info(`Page open "${item.title}": ${Math.round(performance.now() - tOpen)} ms`);   // 0036: the sets, the section and the lines, before the flight starts
+  info(`Page open "${item.title}": ${Math.round(performance.now() - tOpen)} ms`);   // 0036: the sets, the section and the lines, before the flight starts
 }
 function back() {
   textBox.classList.add('leaving');
   showLines(isoLines);
+  dropWalkLines();
+  edge.to(false);
   fly(homeView(), () => { state = 'home'; const was = current; current = null; hovered = was; setHover(null); showText(HOME_TEXT, null); route(); });
 }
 // Makes the page match the address. During a flight it waits; the flight's end calls it again.
+// #/ home, #/<category>, #/<category>/<project>. An address that leads nowhere is replaced by the nearest one that does.
 function route() {
+  const m = location.hash.match(/^#\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?\/?$/);
+  let item = m ? ITEMS.find((i) => i.slug === m[1]) ?? null : null;
+  if (!item && location.hash && location.hash !== '#/' && location.hash !== '#') { history.replaceState(null, '', '#/'); }
+  let project = null;
+  if (item && m[2]) {
+    if (!projects) return;   // read once content/projects.json is in (loadProjects calls route again)
+    project = projects.find((p) => p.category === item.slug && p.slug === m[2]) ?? null;
+    if (!project) history.replaceState(null, '', `#/${item.slug}`);
+  }
+  const wasOpen = sheetSlug;
+  syncSheet(item, project);
+  if (wasOpen && !project && state === 'open') titleFor(current);
   if (state === 'flying') return;
-  const item = ITEMS.find((i) => location.hash === `#/${i.slug}`) ?? null;
   if (item && item !== current) open(item);
   else if (!item && current) back();
 }
+const edge = initEdge(rect, flyMs);   // the close-up's halftone edge (lib/edge.js)
 const go = (item) => { location.hash = item ? `/${item.slug}` : '/'; };
 
 // The menu: one link per item. Hovering (or tabbing to) a line lights its object; hovering an
@@ -842,11 +1221,17 @@ function lightLink(item) { links.forEach((a, i) => a.classList.toggle('lit', ITE
 function applyOffset() {
   // The drawing's middle goes to the middle of the box.
   const r = rect();
-  camera.setViewOffset(innerWidth, innerHeight, innerWidth / 2 - (r.left + r.width / 2), innerHeight / 2 - (r.top + r.height / 2), innerWidth, innerHeight);
+  // The camera still frames the whole window; the canvas shows only the box's part of it (so its middle is the view's middle).
+  camera.setViewOffset(innerWidth, innerHeight, (innerWidth - r.width) / 2, (innerHeight - r.height) / 2, r.width, r.height);
 }
 function resize() {
+  rectNow = null;   // the picture box may have moved
   redraw();
-  renderer.setSize(innerWidth, innerHeight);
+  const b = rect(), rs = document.documentElement.style;
+  rs.setProperty('--bx', `${b.left}px`); rs.setProperty('--by', `${b.top}px`); rs.setProperty('--bw', `${b.width}px`); rs.setProperty('--bh', `${b.height}px`);
+  const ratio = Math.min(devicePixelRatio, 2);
+  if (ratio !== renderer.getPixelRatio()) { renderer.setPixelRatio(ratio); motes.resize(ratio); }   // a screen with another pixel density
+  renderer.setSize(b.width, b.height, false);   // the size comes from the CSS above
   const halfH = VIEW_HEIGHT / 2, halfW = halfH * innerWidth / innerHeight;
   Object.assign(camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH });
   if (state !== 'flying') {
@@ -859,89 +1244,161 @@ function resize() {
   }
   applyOffset();
   tagResize();   // 0037
+  edge?.resize();
 }
 
 // 0042: an idle object moves only at home, with motion allowed and the tab shown; otherwise it is put
 // back at rest (once). While a part moves its own lines (the unit it is tagged with) are inked again.
-const idleOn = () => state === 'home' && !REDUCED && !document.hidden;
+const idleOn = () => state === 'home' && !still() && !document.hidden;
 function reink(root) {
   const t = performance.now(), unit = root.userData.unit, fresh = makeInk();
   fresh.lineify(root, null, false, true);
   for (const old of isoLines.children.filter((c) => c.userData.unit === unit)) { isoLines.remove(old); old.geometry.dispose(); old.material.dispose(); }
   const drawn = [...fresh.drawLines().children];
   isoLines.add(...drawn);
+  if (root.userData.idle) for (const l of drawn) l.layers.set(WALK_LAYER);   // a walker's lines: drawn over the still room (backdrop)
   if (units.has(unit)) units.get(unit).lines = drawn;   // 0045: a unit that fades (the sill plant) fades its new lines
   reink.ms = performance.now() - t; reink.n = (reink.n ?? 0) + 1;
+}
+// ---- The backdrop: while only the cat walks, the room is drawn once into a picture that keeps its depth, and each frame
+// puts that picture back and draws the cat alone over it (WALK_LAYER), hidden behind the furniture by the depth. A frame
+// of the whole room costs some 50 ms on a large screen; the cat alone, about 1.
+let walked = false;
+const backdrop = { rt: null, fresh: false, scene: new THREE.Scene() };
+backdrop.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  uniforms: { tColor: { value: null }, tDepth: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: 'uniform sampler2D tColor; uniform sampler2D tDepth; varying vec2 vUv; void main() { gl_FragColor = texture2D(tColor, vUv); gl_FragDepth = texture2D(tDepth, vUv).x; }',
+  depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true,   // depth is only written with the test on
+}));
+backdrop.quad.frustumCulled = false;
+backdrop.scene.add(backdrop.quad);
+function drawBackdrop(full) {
+  const w = canvas.width, h = canvas.height;
+  if (!backdrop.rt || backdrop.rt.width !== w || backdrop.rt.height !== h) {
+    backdrop.rt?.dispose();
+    // Kept exactly as the screen keeps it: values already encoded for display, in plain 8 bits, so the antialiased edges
+    // of thin lines blend as they do on the canvas (blended in linear light they come out lighter). three.js encodes the
+    // output by the target's colour space only for targets flagged as XR; nothing else here reads that flag.
+    backdrop.rt = new THREE.WebGLRenderTarget(w, h, { samples: 4, depthTexture: new THREE.DepthTexture(w, h), colorSpace: THREE.SRGBColorSpace });
+    backdrop.rt.texture.internalFormat = 'RGBA8';
+    backdrop.rt.isXRRenderTarget = true;
+    backdrop.fresh = false;
+  }
+  if (full || !backdrop.fresh) {
+    camera.layers.set(0);
+    renderer.setRenderTarget(backdrop.rt);
+    renderer.setClearColor(scene.background);
+    renderer.clear();
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    backdrop.fresh = true;
+  }
+  backdrop.quad.material.uniforms.tColor.value = backdrop.rt.texture;
+  backdrop.quad.material.uniforms.tDepth.value = backdrop.rt.depthTexture;
+  renderer.clear();
+  renderer.render(backdrop.scene, camera);
+  camera.layers.set(WALK_LAYER);
+  const auto = renderer.autoClear, bg = scene.background;
+  renderer.autoClear = false; scene.background = null;   // a background colour makes three.js clear the screen whatever autoClear says
+  renderer.render(scene, camera);
+  renderer.autoClear = auto; scene.background = bg;
+  camera.layers.enableAll();
 }
 function runIdles(now, on = idleOn()) {
   for (const i of idles) {
     const c = i.f(now, on);
     if (!c) continue;
     reink(i.root);
-    dirty = true;
-    if (c === 'end') renderer.shadowMap.needsUpdate = true;   // the head's shadow, once it has settled
-    if (c === 'end' && i.root.userData.movesAway) for (const [k, g] of lineSets) if (!g.visible) { scene.remove(g); g.children.forEach((l) => { l.geometry.dispose(); l.material.dispose(); }); lineSets.delete(k); }   // 0044: the cat walked, so kept straight-on lines are stale (linesFor makes them again)
+    walked = true;   // only the walker changed: frame() can draw it over the still room
+    if (c === 'end') { newShadows(); dirty = true; }   // at rest: the whole room once more, with its shadow   // the head's shadow, once it has settled
   }
 }
 const frame = (now) => {
   if (fades.size) stepFade(now);
   if (idles.length) runIdles(now);
-  if (state !== 'flying' && !dirty) return;
-  dirty = false;
+  motes.step(now, state === 'home' && !still() && !document.hidden && document.documentElement.classList.contains('plotted'));   // its own overlay: the room is not drawn again for it
+  if (state !== 'flying' && !dirty && !walked) return;
+  const walkOnly = walked && state === 'home', changed = dirty;   // the cat moved; did anything else?
+  dirty = false; walked = false;
   if (state === 'flying') {
-    const t = FLY_MS ? Math.min(Math.max((now - flight.t0) / FLY_MS, 0), 1) : 1;   // the frame's clock can start before a slow click set t0; below 0 the smoothstep flings the camera past the target
+    const F = flyMs(), t = F ? Math.min(Math.max((now - flight.t0) / F, 0), 1) : 1;   // the frame's clock can start before a slow click set t0; below 0 the smoothstep flings the camera past the target
     const k = t * t * (3 - 2 * t);
     look.lerpVectors(flight.lookFrom, flight.lookTo, k);
     zoom = flight.zoomFrom * (flight.zoomTo / flight.zoomFrom) ** k;   // geometric, so the zoom feels even
-    dir.copy(flight.dirFrom).applyQuaternion(new THREE.Quaternion().slerp(flight.turn, k));
+    dir.copy(flight.dirFrom).applyQuaternion(flightQ.identity().slerp(flight.turn, k));
     // 0045: the window page cuts the room away in front of the glass (its near plane, as ?view=window). The cut sweeps
     // in through the room over the flight's second half, and back out over the first half of the way home.
     const cut = flight.nearTo > 1 ? smooth((t - 0.5) / 0.5) : flight.nearFrom > 1 ? 1 - smooth(t / 0.5) : 0;
     near = cut > 0 ? NEAR_SWEEP + (CAM - 0.15 - NEAR_SWEEP) * cut : 0.1;
     aim();
     fadeUnits(t);   // 0036
+    if (t === 1 && shadowsAtEnd) { renderer.shadowMap.needsUpdate = true; shadowsAtEnd = false; }
     if (t === 1) flight.done();
   }
   // 0020: drawn inside the picture box only, as the picture on the spread. At home the room
   // fits inside it; flying to an object, it zooms within the box.
-  renderer.setScissorTest(false);
+  if (sheet.isOpen() && !/opening|closing/.test(document.getElementById('sheet').className)) { dirty = true; return; }   // covered by a project's sheet: nothing to draw
+  if (walkOnly) { drawBackdrop(changed); return; }
+  backdrop.fresh = false;   // the room itself may have changed
   renderer.setClearColor(scene.background);
   renderer.clear();
-  const r = rect();
-  renderer.setScissor(r.left, innerHeight - r.top - r.height, r.width, r.height);   // from the bottom left, in CSS pixels
-  renderer.setScissorTest(true);
   renderer.render(scene, camera);
 };
 renderer.setAnimationLoop(frame);
+if (/[?&]debug\b/.test(location.search)) window.__gl = { renderer, scene, camera, motes, isoLines, sun, rect, backdrop, drawBackdrop };   // debug only: frame-cost experiments
 if (/[?&]debug\b/.test(location.search)) window.__frame = (T) => { renderer.setAnimationLoop(null); frame(T); };   // debug only: step the loop on one clock
 if (/[?&]debug\b/.test(location.search)) window.__cat = { root: () => idles[0]?.root, go: (n, h) => idles[0]?.root.userData.go(n, h), ink: () => [reink.ms, reink.n], mem: () => ({ ...renderer.info.memory, calls: renderer.info.render.calls, frames: renderer.info.render.frame }) };   // debug only
 
 // Input. Touch: first tap highlights, second tap opens. Mouse: hover, then click.
 let touch = false;
 canvas.setAttribute('role', 'img');
-canvas.setAttribute('aria-label', 'Desk');
+canvas.setAttribute('aria-label', 'My desk by the window, drawn in line');
 canvas.addEventListener('pointerdown', (e) => { touch = e.pointerType !== 'mouse'; });
+// A mouse can send several moves per frame; only the last one each frame is ray-cast.
+let moveAt = null;
+const movePt = { x: 0, y: 0 };   // one object, reused on every move
 canvas.addEventListener('pointermove', (e) => {
   if (state !== 'home' || e.pointerType !== 'mouse') return;
-  setHover(pickAt(e.clientX, e.clientY));
+  if (!moveAt) requestAnimationFrame(() => { const p = moveAt; moveAt = null; if (p && state === 'home') setHover(pickAt(p.x, p.y)); });
+  moveAt = movePt; movePt.x = e.clientX; movePt.y = e.clientY;
 });
-canvas.addEventListener('pointerleave', (e) => { if (state === 'home' && e.pointerType === 'mouse') setHover(null); });
+canvas.addEventListener('pointerleave', (e) => { moveAt = null; if (state === 'home' && e.pointerType === 'mouse') setHover(null); });   // a move still waiting for its frame must not light the object again
+addEventListener('blur', () => { if (state === 'home' && !touch) setHover(null); });   // switching to another window leaves nothing lit
 canvas.addEventListener('click', (e) => {
   if (state !== 'home') return;
   const item = pick(e, touch ? 22 : 0);
   if (touch && item !== hovered) setHover(item);
   else if (item) { go(item); route(); }   // 0028: state is 'flying' before the next tap, so no address check is needed
 });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) go(null); });
-addEventListener('hashchange', route);addEventListener('resize', resize);
+// Keys: Escape goes back; 1 to 9 open the items in menu order (not while typing, not with a modifier).
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && sheetSlug && current) { location.hash = `/${current.slug}`; return; }   // a project: back to its category
+  if (e.key === 'Escape' && current) { go(null); return; }
+  if (sheetSlug) return;   // the number keys are for the room
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  const item = ITEMS[Number(e.key) - 1];
+  if (/^[1-9]$/.test(e.key) && item?.meshes?.length && item !== current) go(item);
+});
+// Printing: draw one frame and copy it at once (the canvas is cleared after it is shown), cut to the picture box.
+addEventListener('beforeprint', () => {
+  document.querySelectorAll('.project img[loading=lazy]').forEach((i) => { i.loading = 'eager'; });   // a printed project needs all its pictures, also those not yet scrolled to
+  dirty = true; if (state !== 'flying') frame(performance.now());   // a flight keeps its own clock: the canvas holds its last frame
+  document.getElementById('print').src = canvas.toDataURL('image/png');   // the canvas is the picture box
+});
+addEventListener('hashchange', route);
+// Dragging the window edge sends many resize events per frame; the view is laid out once per frame.
+let resizing = false;
+addEventListener('resize', () => { if (resizing) return; resizing = true; requestAnimationFrame(() => { resizing = false; resize(); }); });
 try {
   const sky = await import('./objects/skyline.js');
   const skyline = await sky.addSkyline({ scene, renderer, shell: SHELL });
   const el = document.getElementById('credit');
-  el.innerHTML = `City: <a href="https://www.swisstopo.admin.ch" rel="noopener">${skyline.credit}</a>`;
+  const at = skyline.credit.lastIndexOf(', '), cut = at < 0 ? 0 : at + 2, esc = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);   // phones show only the last part (© swisstopo)
+  el.innerHTML = `City: <a href="https://www.swisstopo.admin.ch" rel="noopener"><span class="long">${esc(skyline.credit.slice(0, cut))}</span>${esc(skyline.credit.slice(cut))}</a>`;
   el.hidden = false;
   if (STUDY.has('tune')) tunePanel(skyline, sky.VIEW_RANGES);
-  skyline.ready.then(redraw);
+  skyline.ready.then(redraw, (error) => console.error('Skyline ready:', error));
 } catch (error) { console.error('Skyline failed:', error); }
 // ?tune: one slider per setting of the eye in the city, redrawn live; Save writes bench/skyline.json.
 function tunePanel(skyline, ranges) {
@@ -961,18 +1418,35 @@ function tunePanel(skyline, ranges) {
   save.addEventListener('click', async () => {
     const body = JSON.stringify({ object: 'skyline', title: 'The eye in the city (window view)', saved: new Date().toISOString().slice(0, 10), settings: skyline.view }, null, 2);
     const put = (path, data, type) => fetch(path, { method: 'PUT', body: data, headers: { 'Content-Type': type } }).then((r) => r.ok).catch(() => false);
-    // 0019: and the window's picture by day and at night, which the public site shows in place
+    // 0019: and the window's pictures by day and at night, which the public site shows in place
     // of the 7 MB city (publish.py checks they are newer than the view and the city).
-    const [day, night] = await skyline.pictures();
-    const ok = await put('bench/skyline.json', body, 'application/json') && await put(`city/${skyline.name}-day.png`, day, 'image/png') && await put(`city/${skyline.name}-night.png`, night, 'image/png');
+    // 0050: one per layer and theme, city/<name>-<layer>-<day|night>.png.
+    const pics = await skyline.pictures();
+    let ok = await put('bench/skyline.json', body, 'application/json');
+    for (const [key, blob] of Object.entries(pics)) ok = ok && await put(`city/${skyline.name}-${key}.png`, blob, 'image/png');
     status.textContent = ok ? ' Saved, with the window pictures.' : ' Not saved: run python serve.py.';
     redraw();
   });
   box.append(save, status);
 }
 if (study()) showLines(linesFor(windowView().dir));
+// A title block in the developer console, as on a drawing sheet.
+console.log(
+  '%c┌──────────────────────────────┐\n│ Shrey Tatamiya               │\n│ Computational design         │\n│ and architecture             │\n├───────────┬──────────────────┤\n│ Scale 1:1 │ Three.js, by hand│\n└───────────┴──────────────────┘',
+  'font: 12px/1.25 ui-monospace, Menlo, Consolas, monospace;');
 resize();
 route();   // 0020: an address like #/models opens its page straight away
+loadProjects().then((list) => { projects = list; fillList(current); route(); });
+// The start-up plot (see #pen in the CSS): once the first frame is on screen, the carriage sweeps down the picture box.
+function plotIn() {
+  const root = document.documentElement, r = rect();
+  if (still()) { root.classList.add('plotted'); return; }
+  root.style.setProperty('--y0', `${r.top}px`); root.style.setProperty('--y1', `${r.top + r.height}px`);
+  root.style.setProperty('--x0', `${r.left}px`); root.style.setProperty('--w', `${r.width}px`);
+  root.addEventListener('animationend', (e) => { if (e.target === root) root.classList.replace('plotting', 'plotted'); }, { once: false });
+  root.classList.add('plotting');
+}
+requestAnimationFrame(() => requestAnimationFrame(plotIn));
 // 0014: work out the straight-on lines in the background, one item at a time, so a click
 // does not wait for them.
 const idle = window.requestIdleCallback ?? ((f) => setTimeout(f, 300));
@@ -982,16 +1456,20 @@ function warm() {
   const t0 = performance.now(), flipped = [];
   for (const u of units.values()) for (const m of u.meshes) if (m.material !== SHADOW_ONLY && !m.material.transparent) { m.material.transparent = true; m.material.needsUpdate = true; flipped.push(m.material); }
   renderer.compile(scene, camera);
+  // drawn once too, shadows and all (into a tiny target): Direct3D finishes a shader on its first draw, not on compile
+  renderer.shadowMap.needsUpdate = true;
+  renderer.setRenderTarget(uploadRT); renderer.render(scene, camera); renderer.setRenderTarget(null);
   for (const mat of flipped) { mat.transparent = false; mat.needsUpdate = true; }
-  console.info(`Fade shaders ready: ${Math.round(performance.now() - t0)} ms`);
+  renderer.shadowMap.needsUpdate = true; redraw();
+  info(`Fade shaders ready: ${Math.round(performance.now() - t0)} ms`);
 }
 ITEMS.forEach((item, i) => setTimeout(() => idle(() => {
   if (!item.meshes.length) return;
   if (i === 0) warm();
   const t0 = performance.now(), view = viewFor(item);
   const t1 = performance.now();
-  linesFor(view.dir, view.hide, view.sec);
-  console.info(`Straight-on lines for "${item.title}": ${Math.round(performance.now() - t1)} ms (left out and section: ${Math.round(t1 - t0)} ms)`);
+  upload(linesFor(view.dir, view.hide, view.sec), view);
+  info(`Straight-on lines for "${item.title}": ${Math.round(performance.now() - t1)} ms (left out and section: ${Math.round(t1 - t0)} ms)`);
 }), 1500 + i * 400));
 </script>
 </body>
